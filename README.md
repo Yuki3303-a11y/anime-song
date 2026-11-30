@@ -43,7 +43,7 @@ node bili-proxy.mjs
 | `index_75323.json` | Bangumi 目录 75323 的本地索引 |
 | `bili-proxy.mjs`、`api/search.js` | Node.js 本地代理、Vercel B 站代理 |
 | `scripts/`、`candidates/` | 季度发现、更新、校验和审计，以及候选与核查记录 |
-| `tests/`、`.github/workflows/` | Node 内置测试、定期生成季度候选的工作流 |
+| `tests/`、`.github/workflows/` | Node 内置测试、手动生成季度候选的工作流 |
 
 前端采用原生 HTML、CSS、JavaScript 和浏览器 ES Modules。Firebase SDK 通过 CDN 加载。播放使用 HTML Audio 与 YouTube IFrame Player API。本地代理使用 Node 内置模块，Vercel 函数使用 `spark-md5` 生成 B 站 WBI 签名。
 
@@ -101,7 +101,9 @@ B 站请粘贴浏览器地址栏中形如 `https://www.bilibili.com/video/BV…/
 
 进入逐项复核前，脚本会批量检查当前候选。每次最多检查两首，每首的三个音源并行，快查上限 12 秒。扫描后可输入 `R` 重试失败项，已通过的结果会复用。更新代理文件后，重启已打开的本地 B 站代理窗口可使用新的线路规则。
 
-完成可核实作品的逐曲复核后，输入 `Y` 才写入曲库、封面与音源，并更新浏览器缓存版本。失败会恢复这些文件。成功后刷新 8080 可查看新季度、海报和试听。YouTube 的自动检查依据嵌入状态，实际播放仍受地区、网络和授权限制。GitHub 工作流同样默认按 Bangumi 热度生成候选 PR。
+完成可核实作品的逐曲复核后，输入 `Y` 才写入曲库、封面与音源，并更新浏览器缓存版本。失败会恢复这些文件。成功后刷新 8080 可查看新季度、海报和试听。YouTube 的自动检查依据嵌入状态，实际播放仍受地区、网络和授权限制。
+
+如需在 GitHub 上准备候选，可进入 Actions → Update library candidates → Run workflow 手动运行。已收录的季度会直接跳过。新季度候选完整时，工作流会创建或更新待复核的 PR；发布曲库仍需单独完成。
 
 批量历史归档工具 `npm run build-archive -- --cache 已复核资料目录` 先预览，添加 `--write` 才写入数据。输入目录需要 `match-plan.json`、季度 AniList 快照及已验证的 `anime-作品slug.json` 官方页面数据；该工具不会把缓存内未关联的作品当作已确认条目。维护记录在 `candidates/season-archive-manifest.json`，原有番剧档期及来源在 `candidates/legacy-quarter-archive.json`。
 

@@ -1,8 +1,6 @@
 name: Update library candidates
 
 on:
-  schedule:
-    - cron: "0 3 * * 1" # Mondays, 03:00 UTC; keep checking until a complete pool is ready.
   workflow_dispatch:
 
 permissions:
@@ -24,18 +22,19 @@ jobs:
         run: |
           KEY=$(node -e "const d=new Date(); process.stdout.write(d.getUTCFullYear()+'-'+String(1+3*Math.floor(d.getUTCMonth()/3)).padStart(2,'0'))")
           echo "key=$KEY" >> "$GITHUB_OUTPUT"
+          if grep -Fq "\"$KEY\":" seasonal-pools.js; then
+            echo "$KEY 已收录，跳过候选抓取。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           node scripts/fetch-season.mjs --out "candidates/$KEY"
           if node -e "process.exit(require('./candidates/$KEY.json').complete ? 0 : 1)"; then
             echo "complete=true" >> "$GITHUB_OUTPUT"
           else
             echo "Pool incomplete; no review PR will be opened." >> "$GITHUB_STEP_SUMMARY"
           fi
-          if grep -Fq "\"$KEY\":" seasonal-pools.js; then
-            echo "published=true" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Open or update the review PR
-        if: steps.season.outputs.complete == 'true' && steps.season.outputs.published != 'true'
+        if: steps.season.outputs.complete == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           KEY: ${{ steps.season.outputs.key }}
