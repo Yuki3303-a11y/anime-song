@@ -1,7 +1,7 @@
 import { animeAnswerKeyFor } from './quiz-answers.mjs?v=1';
 import { parseIndexId, fetchBangumiIndex } from './bangumi-index.mjs?v=1';
-import { SONGS, PK_SONGS } from './songs.js?v=85';
-import { SEASONAL_POOLS } from './seasonal-pools.js?v=47';
+import { SONGS, PK_SONGS } from './songs.js?v=86';
+import { SEASONAL_POOLS } from './seasonal-pools.js?v=48';
 import { SEASONAL_COVERS } from './seasonal-covers.js?v=6';
 import { LEGACY_COVERS } from './legacy-covers.js?v=1';
 import { HISTORICAL_ANIME_RANKS } from './historical-ranks.js?v=1';
