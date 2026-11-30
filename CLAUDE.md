@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> Historical notes. For current architecture and commands, see [README.md](README.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md).
+> For current commands, architecture and release notes see [README.md](README.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -20,7 +20,7 @@ Then open `http://localhost:8080`. Always test locally before pushing to GitHub 
 
 ## Architecture
 
-**5 core files, no framework, no bundler:**
+**Static frontend modules and data:**
 
 - `index.html` — All views in one HTML (menu, lobby, room, game, leaderboard). Views toggled via `.hidden` class on direct children of `main.content`. Event delegation on `[data-action]` attributes. Bangumi import UI is in a `position:fixed` bottom bar, **outside** the view system — do NOT put interactive elements (inputs) inside `.container` or `.content`.
 - `app.js` — ES module. All game logic, Firebase multiplayer, AniList API, iTunes API, YouTube API, sakura canvas, audio playback, custom songs CRUD, Bangumi index import.
@@ -41,17 +41,13 @@ Then open `http://localhost:8080`. Always test locally before pushing to GitHub 
 
 **Audio:** The quiz and library preview share fetchAudio. Confirmed Apple previews and video IDs are stored on the song. The smart resolver ranks iTunes, YouTube and Bilibili candidates; restricted modes are itunes-youtube and bilibili-only. Resolved results use a session Map keyed by song, artist, anime, theme and source preference. Playback failures can select a backup. User-rejected recordings are stored in rejected_audio_v1 and travel with personal backups. See README for the actual timing and fallback rules.
 
-**Multiplayer:** Firebase Firestore (project: `animequiz-a16c1`). Anonymous auth. Rooms at `artifacts/{projectId}/public/data/rooms/{roomId}`. Real-time sync via `onSnapshot`.
+**Multiplayer:** Firebase Realtime Database and anonymous auth. Rooms at `rooms/{roomId}`; transactions coordinate room updates and `onValue` receives snapshots.
 
 **Anime metadata:** AniList GraphQL API (`https://graphql.anilist.co`) for cover images and romaji titles. Cached in `MemCache` (`anime_detail_cache_v1`).
 
 **Bangumi links:** Bangumi API (`https://api.bgm.tv/search/subject/anime`) with CORS support. Also used: `https://api.bgm.tv/v0/indices/{id}/subjects` for index import (supports direct cross-origin reads).
 
-**Filters (in Settings modal):**
-- `filterState.years` — Set-based multi-select
-- `filterState.type` — single-select (OP/ED/IN/null)
-- `filterState.source` — `null` (all), `'builtin'` (only SONGS), `'custom'` (only custom)
-- Applied via `getFilteredSongs()` → calls `getAllSongs()` which merges `SONGS` + `getCustomSongs()`
+**Library and filters:** See [ARCHITECTURE.md](ARCHITECTURE.md) for the current pool, presets and personal-library flow.
 
 **Anti-repeat question selection:** `buildPlaylist(pool, n)` prefers tracks absent from the five most recent single-player rounds in `played_games_v1`, shuffles the selected tracks, and avoids starting with the last presented track when possible. `recordPresentedQuestion()` records tracks whose audio reached an answerable state.
 
@@ -80,25 +76,7 @@ Then open `http://localhost:8080`. Always test locally before pushing to GitHub 
 2. Reuse published OP/ED tracks with the exact Bangumi subject ID. For other anime, use AniList and iTunes (up to 5 search matches).
 3. Save new tracks to the personal library and show counts.
 
-**Bilibili (B站) Audio Source:**
-- Node proxy (`bili-proxy.mjs`, zero deps, Node built-ins only) — listens on 127.0.0.1:8765
-- Start: double-click `启动B站代理.bat` or `node bili-proxy.mjs` (must be running for B站 mode)
-- Frontend auto-probes `127.0.0.1:8765` on load (`probeLocalProxy()` in app.js); if reachable, `window.BILI_WORKER_URL` switches to it automatically. Manual override via settings → B站代理地址 (localStorage `bili_proxy_url_v1`). Saved `localhost` values are normalized for compatibility.
-- Endpoints (compatible with the Vercel `/api/search` contract): `/api/search?q=xxx` (video search), `/api/search?bvid=xxx` (view + playurl DASH audio, durl fallback), `/stream?url=` (CDN audio pipe with Referer header)
-- Why it exists: the default Vercel proxy (anime-song-gamma.vercel.app) runs from overseas IPs and B站 WAF rejects its playurl requests (`no audio stream`), so 仅B站 mode failed for every song. Local proxy runs from the user's own IP → no WAF block.
-- Failure hinting in app.js: `biliProxyState.reason` is `proxy-down` (network) or `no-stream` (Vercel WAF reject); 仅B站 mode shows actionable guidance on first failure.
-- B站 returns DASH audio streams (M4A/AAC) playable via `<audio>` element
-- B站 audio URLs expire quickly — never cached long-term in audioCache
-- Default `BILI_WORKER_URL` = `https://anime-song-gamma.vercel.app` (Vercel Serverless `/api/search`), overridden by local proxy when running
-
-**MemCache:** In-memory Map wrapping localStorage for O(1) reads:
-```js
-const audioCache = new MemCache('audio_cache_v3', 500, 24*60*60*1000);
-const animeDetailCache = new MemCache('anime_detail_cache_v1', 300);
-const youtubeCache = new MemCache('youtube_cache_v1', 200);
-const bilibiliCache = new MemCache('bilibili_cache_v1', 200, 24*60*60*1000);
-const bilibiliAudioCache = new MemCache('bilibili_audio_cache_v1', 200, 5*60*1000);
-```
+**Bilibili and playback caches:** See [ARCHITECTURE.md](ARCHITECTURE.md) for the shared resolver and the local and hosted proxy paths.
 
 **Keyboard Shortcuts:**
 - `1-4`: select answer option (only during gameplay, when not locked and no detail/settings open)
