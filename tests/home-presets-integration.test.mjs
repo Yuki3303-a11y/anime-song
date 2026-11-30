@@ -67,4 +67,11 @@ test('applying a preset clears incompatible filters without changing round lengt
     assert.equal(storage.get('watched_only_v1'), '0');
     context.applyLibraryPreset('unknown');
     assert.equal(state.source, 'preset:beginner');
+    state.types.add('OP');
+    state.watchedOnly = true;
+    context.applyLibraryPreset('all');
+    assert.equal(state.source, null);
+    assert.equal(state.types.size, 0);
+    assert.equal(state.watchedOnly, false);
+    assert.equal(context.gameState.questionCount, 20);
 });

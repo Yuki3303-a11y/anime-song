@@ -164,7 +164,7 @@ test('three-source search waits for the Bilibili search budget instead of discar
   const source = app.slice(app.indexOf('async function fetchAudioInner('), app.indexOf('function getGuessValue('));
   let budget = 0;
   const context = {
-    gameState: { currentSong: song, failedYtVideos: new Set(), failedBiliVideos: new Set() },
+    isRejectedAudio: () => false, gameState: { currentSong: song, failedYtVideos: new Set(), failedBiliVideos: new Set() },
     getAllSongs: () => [song], SEASONAL_POOLS: {},
     searchQuizItunesCandidates: async () => [], searchQuizYouTubeCandidates: async () => [],
     searchBilibili: async () => ({ title: `ERASED OP ${song.title}`, bvid: 'right' }),
@@ -185,6 +185,7 @@ test('iTunes tries translated song title when the first spelling has no matching
   const searched = [];
   const localSong = { ...song, titleCN: '重放', artist: '另一个写法' };
   const context = {
+    isRejectedAudio: () => false,
     ITUNES_TIMEOUT: 5000, audioSearchQueries, rankAudioCandidates,
     fetch: async url => {
       const term = new URL(url).searchParams.get('term');
@@ -257,7 +258,7 @@ test('three-source quiz ranks candidates while limited modes never query the exc
   const end = app.indexOf('function getGuessValue(', start);
   const calls = [];
   const context = {
-    gameState: { currentSong: song, failedYtVideos: new Set(), failedBiliVideos: new Set() },
+    isRejectedAudio: () => false, gameState: { currentSong: song, failedYtVideos: new Set(), failedBiliVideos: new Set() },
     getAllSongs: () => [song], SEASONAL_POOLS: {},
     searchQuizItunesCandidates: async () => { calls.push('itunes'); return [{ source: 'itunes', title: song.title, artist: song.artist, url: 'clip' }]; },
     searchQuizYouTubeCandidates: async () => { calls.push('youtube'); return [{ source: 'youtube', title: `ERASED OP ${song.title}`, videoId: 'yt' }]; },
@@ -285,7 +286,7 @@ test('three-source quiz ranks candidates while limited modes never query the exc
 test('failed YouTube embed IDs are excluded before the next ranked attempt', async () => {
   const source = app.slice(app.indexOf('async function fetchAudioInner('), app.indexOf('function getGuessValue('));
   const context = {
-    gameState: { currentSong: song, failedYtVideos: new Set(['blocked']), failedBiliVideos: new Set() },
+    isRejectedAudio: () => false, gameState: { currentSong: song, failedYtVideos: new Set(['blocked']), failedBiliVideos: new Set() },
     getAllSongs: () => [song], SEASONAL_POOLS: {},
     searchQuizItunesCandidates: async () => [],
     searchQuizYouTubeCandidates: async () => [
@@ -315,7 +316,7 @@ test('preview and quiz reuse the identical scored audio result in Bilibili-only 
   const source = app.slice(app.indexOf('function audioResultKey('), app.indexOf('async function searchQuizItunesCandidates(', app.indexOf('async function fetchAudio(')));
   let requests = 0;
   const context = {
-    audioSourcePref: 'bilibili-only', fetchAudioInFlight: new Map(),
+    rejectedAudio: new Set(), audioSourcePref: 'bilibili-only', fetchAudioInFlight: new Map(),
     resolvedAudioCache: new Map(), gameState: { currentSong: song },
     fetchAudioInner: async () => { requests++; return { source: 'bilibili', url: 'https://cdn.test/same-recording' }; }
   };

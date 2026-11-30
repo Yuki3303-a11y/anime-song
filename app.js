@@ -1,5 +1,7 @@
-import { SONGS, PK_SONGS } from './songs.js?v=76';
-import { SEASONAL_POOLS } from './seasonal-pools.js?v=46';
+import { animeAnswerKeyFor } from './quiz-answers.mjs?v=1';
+import { parseIndexId, fetchBangumiIndex } from './bangumi-index.mjs?v=1';
+import { SONGS, PK_SONGS } from './songs.js?v=85';
+import { SEASONAL_POOLS } from './seasonal-pools.js?v=47';
 import { SEASONAL_COVERS } from './seasonal-covers.js?v=6';
 import { LEGACY_COVERS } from './legacy-covers.js?v=1';
 import { HISTORICAL_ANIME_RANKS } from './historical-ranks.js?v=1';
@@ -7,10 +9,10 @@ import { PRESET_SEASON_RANKS } from './preset-ranks.js?v=1';
 import { LIBRARY_PRESETS, getPresetId, buildPresetPools } from './library-presets.mjs?v=1';
 import { ANIME_QUESTION_CONTEXT, ANIME_PREMIERE_YEARS } from './anime-question-context.mjs?v=3';
 import { buildQuarterCatalog, sourceSelection, sourceFromSelection, selectMixedSongs, createPreviewSession, searchLibraryTracks, groupLibrarySongs, sortAnimeByHeat } from './library-navigation.mjs?v=9';
-import { animeKey, trackKey, filterWatchedSongs, putAudioCheck, putFeedback, createCatalogHistory, migrateLegacySongSelection } from './library-tools.mjs?v=5';
+import { animeKey, trackKey, filterWatchedSongs, putAudioCheck, putFeedback, createCatalogHistory, migrateLegacySongSelection } from './library-tools.mjs?v=6';
 import { PREVIOUS_CATALOG_KEYS } from './catalog-key-history.mjs?v=2';
 import { rankAudioCandidates, uniqueChallengePool, challengeTrackKey, audioSearchQueries, pickReplacementSong } from './audio-selection.mjs?v=10';
-import { normalizeImportedSong, createPersonalBackup, parsePersonalBackup, restorePersonalBackup, describePersonalBackup } from './personal-backup.mjs?v=3';
+import { normalizeImportedSong, createPersonalBackup, parsePersonalBackup, restorePersonalBackup, describePersonalBackup } from './personal-backup.mjs?v=5';
 import { createAudioPrefetch } from './audio-prefetch.mjs?v=1';
 
 const QUARTER_CATALOG = buildQuarterCatalog(SONGS, SEASONAL_POOLS);
@@ -95,6 +97,7 @@ const gameState = {
     failedAudioSources: new Set(),
     failedBiliVideos: new Set(),
     failedYtVideos: new Set(),
+    failedItunesUrls: new Set(),
 };
 
 const $ = id => document.getElementById(id);
@@ -111,7 +114,6 @@ const ITUNES_TIMEOUT = 5000;       // iTunes API fetch timeout (ms)
 const YT_TIMEOUT = 6000;           // YouTube Data API search timeout (ms)
 const ANILIST_TIMEOUT = 4000;      // AniList GraphQL timeout (ms)
 const BANGUMI_TIMEOUT = 4000;      // Bangumi search timeout (ms)
-const BANGUMI_PAGE_TIMEOUT = 20000; // Bangumi subject page fetch timeout (ms)
 const NOTIFY_DURATION = 2500;      // Toast auto-dismiss duration (ms)
 const PK_RETRY_DELAY = 1000;       // PK retry backoff (ms)
 const PK_RETRY_COUNT = 3;          // PK max retry attempts
@@ -216,6 +218,7 @@ function savePersonalList(key, entries) {
 const catalogHistory = createCatalogHistory(SONGS, SEASONAL_POOLS, PREVIOUS_CATALOG_KEYS);
 let watchedAnimeKeys = catalogHistory.watched(readPersonalList(PERSONAL_KEYS.watched).filter(key => typeof key === 'string'));
 let audioChecks = readPersonalList(PERSONAL_KEYS.audio).map(catalogHistory.record);
+const rejectedAudio = new Set(readPersonalList('rejected_audio_v1').filter(key => typeof key === 'string'));
 let songFeedback = readPersonalList(PERSONAL_KEYS.feedback).map(catalogHistory.record);
 // Retired per-song choices become follows once; imported songs are read before their cache is initialized.
 try {
@@ -275,13 +278,15 @@ function updateFilterCount() {
         selected.official === 'season' ? `${selected.season.slice(0, 4)} 年 ${Number(selected.season.slice(5))} 月番剧` : '全部季度番剧');
     $('menuSourceSummary').textContent = `${sourceName}${filterState.watchedOnly ? ' · 仅追番' : ''} · ${new Set(pool.map(animeKey)).size} 部 / ${count} 首`;
     $('librarySourceStatus').textContent = $('menuSourceSummary').textContent;
+    const homeRange = !filterState.types.size && !filterState.watchedOnly
+        ? (selected.group === 'all' ? 'all' : presetId) : null;
     document.querySelectorAll('[data-action="applyPreset"]').forEach(button => {
-        const active = button.dataset.value === presetId;
+        const active = button.dataset.value === homeRange;
         button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', String(active));
-        button.disabled = !PRESET_POOLS[button.dataset.value]?.length;
+        button.disabled = button.dataset.value !== 'all' && !PRESET_POOLS[button.dataset.value]?.length;
     });
-    $('homePresetSummary').textContent = preset ? '已应用' : '';
+    $('homePresetSummary').textContent = homeRange ? '已应用' : '';
     updateHomeHero(pool);
     if (typeof selectedLibraryTab !== 'undefined' && selectedLibraryTab === 'current' &&
         !$('v-library').classList.contains('hidden')) renderCurrentLibrary();
@@ -363,8 +368,7 @@ class MemCache {
     }
 }
 
-const audioCache = new MemCache('audio_cache_v3', 500, 24 * 60 * 60 * 1000);
-const animeDetailCache = new MemCache('anime_detail_cache_v1', 300);
+const animeDetailCache = new MemCache('anime_detail_cache_v2', 300);
 const youtubeCache = new MemCache('youtube_cache_v1', 200);
 const bilibiliCache = new MemCache('bilibili_cache_v3', 200, 24 * 60 * 60 * 1000);
 const bilibiliAudioCache = new MemCache('bilibili_audio_cache_v1', 200, 30 * 60 * 1000);
@@ -387,21 +391,11 @@ let ytReady = false;
 let youtubeApiPromise = null;
 let fpProgressInterval = null;
 let fpAudioInterval = null;
-let musicProgressInterval = null;
 let fpUseAudio = false;  // true when full player falls back to native <audio>
-let musicUseAudio = false; // true when music player uses <audio> (B站 source)
 
 // Quiz YouTube fallback state
 const quizYT = { active: false, videoId: null, timer: null };
 let quizProgressInterval = null;
-
-// Playlist state for home page music playback
-const playlist = {
-    songs: [],
-    currentIndex: -1,
-    mode: 'free',  // 'free' | 'sequential' | 'shuffle'
-    playing: false
-};
 
 function ensureYouTubeAPI() {
     if (Date.now() < (gameState.youtubeUnavailableUntil || 0)) {
@@ -517,7 +511,6 @@ function onYtError(e) {
                     playerEl.style.display = '';
                     $('fpTitle').textContent = `${song.titleCN || song.title} — ${song.artist}`;
                     $('fpSource').textContent = '无试听片段';
-                    updateHeartUI();
                     return;
                 }
                 playerEl.style.display = '';
@@ -525,7 +518,6 @@ function onYtError(e) {
                 audio.src = url;
                 $('fpTitle').textContent = `${song.titleCN || song.title} — ${song.artist}`;
                 $('fpSource').textContent = '(试听片段)';
-                updateHeartUI();
                 const fpCover = $('fpCover');
                 const fpFallback = $('fpIconBox')?.querySelector('.fp-cover-fallback');
                 const detailCoverSrc = $('detailCover')?.src;
@@ -540,16 +532,6 @@ function onYtError(e) {
         }
         notify(`该歌曲暂时无法播放（${reason}）`);
         stopFullPlayer();
-        return;
-    }
-
-    // Music modal (favorites playlist) — stop and skip to next
-    if ($('musicModal').classList.contains('show')) {
-        notify(`该歌曲暂时无法播放（${reason}），跳到下一首`);
-        stopMusicPlayer();
-        if (playlist.mode !== 'free' && playlist.songs.length > 1) {
-            setTimeout(() => playNextSong(), 1500);
-        }
         return;
     }
 
@@ -633,26 +615,6 @@ function onYtStateChange(e) {
         }
     }
 
-    // Update music modal player UI
-    const mIcon = $('musicPlayIcon');
-    if (mIcon) {
-        if (e.data === YT.PlayerState.PLAYING) {
-            mIcon.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
-            playlist.playing = true;
-            startMusicProgress();
-        } else {
-            mIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
-            playlist.playing = false;
-            stopMusicProgress();
-        }
-    }
-
-    // Auto-next when song ends (sequential/shuffle mode)
-    if (e.data === YT.PlayerState.ENDED) {
-        if (playlist.mode !== 'free' && playlist.songs.length > 0) {
-            playNextSong();
-        }
-    }
 }
 
 function startFpProgress() {
@@ -926,19 +888,18 @@ async function searchBilibili(anime, title, artist = '', type = '', aliases = {}
     }
 }
 
-async function getBilibiliAudioUrl(bvid, signal = null) {
+async function getBilibiliAudioUrl(bvid, signal = null, timeoutMs = BILI_TIMEOUT) {
     if (signal?.aborted) return null;
     const cached = bilibiliAudioCache.get(bvid);
     if (cached) return cached;
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), BILI_TIMEOUT);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
         const resp = await fetch(
             `${window.BILI_WORKER_URL}/api/search?bvid=${encodeURIComponent(bvid)}`,
             { signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal }
         );
-        clearTimeout(timeoutId);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const data = await resp.json();
         // 代理可达但取流失败（如境外 Vercel 被 B站风控返回 no audio stream）→ 引导用户用本地代理
@@ -952,8 +913,7 @@ async function getBilibiliAudioUrl(bvid, signal = null) {
         bilibiliAudioCache.set(bvid, result);
         return result;
     } catch (e) {
-        clearTimeout(timeoutId);
-        if (signal?.aborted) return null;
+        if (signal?.aborted || (controller.signal.aborted && timeoutMs < BILI_TIMEOUT)) return null;
         console.error('[Bili] getBilibiliAudioUrl:', e);
         if (e.name === 'AbortError' || e.name === 'TypeError') {
             biliProxyState.down = true;
@@ -962,6 +922,8 @@ async function getBilibiliAudioUrl(bvid, signal = null) {
             biliProxyState.reason = 'no-result';
         }
         return null;
+    } finally {
+        clearTimeout(timeoutId);
     }
 }
 
@@ -981,7 +943,6 @@ function syncFpCover() {
 }
 
 async function searchAndLoadFullSong(song) {
-    stopMusicPlayer();
     const playerEl = $('fullPlayer');
     if (!playerEl) return;
     playerEl.style.display = 'none';
@@ -1005,7 +966,6 @@ async function searchAndLoadFullSong(song) {
         audio.src = biliUrl;
         $('fpTitle').textContent = `${song.titleCN || song.title} — ${song.artist}`;
         $('fpSource').textContent = '(B站源)';
-        updateHeartUI();
         const yl = $('fpYtLink'); if (yl) yl.style.display = 'none';
         return;
     }
@@ -1039,7 +999,6 @@ async function searchAndLoadFullSong(song) {
         $('fpTitle').textContent = `${song.titleCN || song.title} — ${song.artist}`;
         $('fpSource').textContent = '';
         const yl = $('fpYtLink'); if (yl) { yl.href = `https://www.youtube.com/watch?v=${videoId}`; yl.style.display = 'none'; }
-        updateHeartUI();
         syncFpCover();
         ytPlayer.cueVideoById(videoId);
         return;
@@ -1074,7 +1033,6 @@ async function searchAndLoadFullSong(song) {
     fpUseAudio = true;
     $('fpTitle').textContent = `${song.titleCN || song.title} — ${song.artist}`;
     $('fpSource').textContent = '(试听片段)';
-    updateHeartUI();
     syncFpCover();
     audio.src = previewUrl;
     // Show duration once loaded
@@ -1159,454 +1117,6 @@ document.addEventListener('click', (e) => {
     }
 });
 
-// =====================================================================
-// Favorites System
-// =====================================================================
-const FAV_KEY = 'fav_songs_v1';
-
-let _favoritesCache = null;
-
-function getFavorites() {
-    if (_favoritesCache) return _favoritesCache;
-    _favoritesCache = readPersonalList(FAV_KEY).map(catalogHistory.favorite);
-    return _favoritesCache;
-}
-
-function saveFavorites(favs) {
-    _favoritesCache = favs;
-    localStorage.setItem(FAV_KEY, JSON.stringify(favs));
-}
-
-function isFavorite(title, anime) {
-    return getFavorites().some(f => f.title === title && f.anime === anime);
-}
-
-function toggleFavorite() {
-    const song = gameState.currentSong;
-    if (!song) return;
-    const favs = getFavorites();
-    const idx = favs.findIndex(f => f.title === song.title && f.anime === song.anime);
-    if (idx >= 0) {
-        favs.splice(idx, 1);
-        notify('已取消收藏');
-    } else {
-        const lastResult = gameState.lastAudioResult;
-        const videoId = ytPlayer?.getVideoData?.()?.video_id || '';
-        favs.push({
-            title: song.title,
-            titleCN: song.titleCN || song.title,
-            anime: song.anime,
-            animeCN: song.animeCN || '',
-            artist: song.artist,
-            type: song.type,
-            videoId: videoId,
-            coverImage: $('detailCover')?.src || '',
-            source: lastResult?.source || 'youtube',
-            bilibiliUrl: lastResult?.source === 'bilibili' ? (lastResult.url || '') : ''
-        });
-        notify('已收藏 ♡');
-    }
-    saveFavorites(favs);
-    updateHeartUI();
-    renderFavorites();
-}
-
-function updateHeartUI() {
-    const song = gameState.currentSong;
-    if (!song) return;
-    const btn = $('fpHeartBtn');
-    if (!btn) return;
-    const fav = isFavorite(song.title, song.anime);
-    btn.classList.toggle('favorited', fav);
-    const icon = $('fpHeartIcon');
-    if (icon) {
-        icon.setAttribute('fill', fav ? 'currentColor' : 'none');
-    }
-}
-
-function renderFavorites() {
-    const favs = getFavorites();
-    const section = $('favSection');
-    const list = $('favList');
-    const count = $('favCount');
-    if (!section || !list) return;
-
-    if (favs.length === 0) {
-        section.style.display = 'none';
-        return;
-    }
-    section.style.display = '';
-    count.textContent = favs.length;
-
-    const activeKey = playlist.currentIndex >= 0 && playlist.songs[playlist.currentIndex]
-        ? playlist.songs[playlist.currentIndex].title + '|' + playlist.songs[playlist.currentIndex].anime
-        : '';
-
-    list.innerHTML = favs.map((f, i) => {
-        const isActive = (f.title + '|' + f.anime) === activeKey;
-        const fallbackSVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
-        const safeCover = escapeHTML(f.coverImage || '');
-        const iconHTML = f.coverImage
-            ? `<img class="fav-item-cover" src="${safeCover}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span style="display:none">${fallbackSVG}</span>`
-            : fallbackSVG;
-        const safeTitle = escapeHTML(f.titleCN || f.title);
-        const safeAnime = escapeHTML(animeLabel(f));
-        return `
-        <div class="fav-item${isActive ? ' active' : ''}" data-action="playFavSong" data-value="${i}">
-            <span class="fav-item-num">${i + 1}</span>
-            <div class="fav-item-icon">${iconHTML}</div>
-            <div class="fav-item-info">
-                <div class="fav-item-title">${safeTitle}</div>
-                <div class="fav-item-sub">${safeAnime}</div>
-            </div>
-            <div class="fav-item-actions">
-                <button class="fav-item-btn remove-fav-btn" data-remove-fav="${i}" aria-label="取消收藏">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
-            </div>
-        </div>`;
-    }).join('');
-}
-
-function playAllFavs() {
-    const favs = getFavorites();
-    if (favs.length === 0) return;
-    playlist.songs = [...favs];
-    playlist.mode = 'sequential';
-    playlist.currentIndex = 0;
-    playFavSongAtIndex(0);
-}
-
-function shufflePlayFavs() {
-    const favs = getFavorites();
-    if (favs.length === 0) return;
-    playlist.songs = shuffle([...favs]);
-    playlist.mode = 'shuffle';
-    playlist.currentIndex = 0;
-    playFavSongAtIndex(0);
-}
-
-function sequentialPlayFavs() {
-    playAllFavs();
-}
-
-async function playFavSong(index) {
-    const favs = getFavorites();
-    if (index < 0 || index >= favs.length) return;
-    playlist.songs = favs;
-    playlist.mode = 'free';
-    playlist.currentIndex = index;
-    await playFavSongAtIndex(index);
-}
-
-async function playFavSongAtIndex(index) {
-    console.log('[Music] playFavSongAtIndex called, index:', index);
-    const song = playlist.songs[index];
-    if (!song) { console.log('[Music] no song at index'); return; }
-    console.log('[Music] song:', song.title, 'source:', song.source, 'videoId:', song.videoId, 'bilibiliUrl:', !!song.bilibiliUrl);
-    playlist.currentIndex = index;
-    gameState.currentSong = song;
-    notify('加载中: ' + (song.titleCN || song.title));
-    showMusicPlayer(song);
-    try {
-
-    let biliFallbackProxy = null;
-
-    const playBilibili = (url) => {
-        if (musicUseAudio) { audio.pause(); musicUseAudio = false; }
-        if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
-        stopMusicProgress();
-        musicUseAudio = true;
-        audio.pause();
-        audio.src = url;
-        audio.load();
-        $('musicModal')?.classList.add('show');
-        const mp = $('musicPlayer');
-        if (mp) mp.style.display = '';
-        const ms = $('musicSource');
-        if (ms) ms.textContent = '(B站源)';
-        renderFavorites();
-        audio.play().catch(e => {
-            console.error('[Music] B站 play failed:', e);
-            notify('呜喵~ B站音频播放失败了~');
-        });
-    };
-
-    // B站 source — 每次播放都重新取流（B站 CDN URL 带签名会过期，缓存的 URL 可能失效）
-    // 搜索结果有 24h 缓存、取流有 30min 缓存，实际不会每次都重新请求网络
-    if (song.source === 'bilibili') {
-        notify('B站搜索中...');
-        const result = await fetchBilibiliAudio(
-            song.title, song.artist, song.anime, song.type || '',
-            `${song.title}|${song.anime}`
-        );
-        if (result) {
-            song.source = 'bilibili';
-            song.bilibiliUrl = result.url;
-            const favs = getFavorites();
-            const favIdx = favs.findIndex(f => f.title === song.title && f.anime === song.anime);
-            if (favIdx >= 0) {
-                favs[favIdx].source = 'bilibili';
-                favs[favIdx].bilibiliUrl = result.url;
-                saveFavorites(favs);
-            }
-            playBilibili(result.url);
-            return;
-        }
-        notify('B站未找到该歌曲');
-        return;
-    }
-
-    // Old/missing source — try B站 search
-    if (!song.videoId || !song.source || song.source === 'bilibili') {
-        notify('B站搜索中...');
-        const result = await fetchBilibiliAudio(
-            song.title, song.artist, song.anime, song.type || '',
-            `${song.title}|${song.anime}`
-        );
-        if (result) {
-            song.source = 'bilibili';
-            song.bilibiliUrl = result.url;
-            const favs = getFavorites();
-            const favIdx = favs.findIndex(f => f.title === song.title && f.anime === song.anime);
-            if (favIdx >= 0) {
-                favs[favIdx].source = 'bilibili';
-                favs[favIdx].bilibiliUrl = result.url;
-                saveFavorites(favs);
-            }
-            playBilibili(result.url);
-            return;
-        }
-        notify('B站未找到该歌曲');
-    }
-
-    musicUseAudio = false;
-
-    if (!ytPlayer || !ytReady) {
-        notify('YouTube播放器尚未就绪');
-        return;
-    }
-
-    let videoId = song.videoId;
-    if (!videoId) {
-        notify('正在搜索歌曲...');
-        const query = `${song.title} ${song.anime} ${song.type || ''}`;
-        videoId = await searchYouTube(query, song);
-        if (!videoId) {
-            notify('未找到完整版歌曲，试试下一首吧');
-            return;
-        }
-        song.videoId = videoId;
-        const favs = getFavorites();
-        const favIdx = favs.findIndex(f => f.title === song.title && f.anime === song.anime);
-        if (favIdx >= 0) {
-            favs[favIdx].videoId = videoId;
-            saveFavorites(favs);
-        }
-    }
-
-    audio.pause();
-    gameState.isPlaying = false;
-    $('visualizer')?.classList.add('hidden');
-    $('playIcon').innerHTML = '<path d="M8 5v14l11-7z"/>';
-    ytPlayer.loadVideoById(videoId);
-    renderFavorites();
-    } catch (e) {
-        console.error('[Music] playFavSongAtIndex:', e);
-        notify('播放失败: ' + (e.message || '未知错误'));
-    }
-}
-
-function playPrevSong() {
-    if (playlist.songs.length === 0) return;
-    let idx = playlist.currentIndex - 1;
-    if (idx < 0) idx = playlist.songs.length - 1;
-    playFavSongAtIndex(idx);
-}
-
-function playNextSong() {
-    if (playlist.songs.length === 0) return;
-    let idx = playlist.currentIndex + 1;
-    if (idx >= playlist.songs.length) idx = 0;
-    playFavSongAtIndex(idx);
-}
-
-async function showMusicPlayer(song) {
-    const modal = $('musicModal');
-    if (!modal) return;
-    // Stop detail modal player if open
-    stopFullPlayer();
-    $('musicTitle').textContent = `${song.titleCN || song.title} — ${song.artist}`;
-    $('musicAnime').textContent = animeLabel(song);
-    // Type badge
-    const badge = $('musicTypeBadge');
-    if (badge) {
-        if (song.type) {
-            badge.textContent = song.type;
-            badge.style.display = '';
-        } else {
-            badge.style.display = 'none';
-        }
-    }
-    // Cover image
-    const cover = $('musicCover');
-    const fallback = $('musicCoverFallback');
-    if (cover) {
-        if (song.coverImage) {
-            cover.src = song.coverImage;
-            cover.style.display = '';
-            if (fallback) fallback.style.display = 'none';
-        } else {
-            cover.style.display = 'none';
-            cover.src = '';
-            if (fallback) fallback.style.display = '';
-        }
-    }
-    // Bangumi link
-    const bgmLink = $('musicBangumiLink');
-    if (bgmLink) bgmLink.style.display = 'none';
-
-    updateMusicHeartUI(song);
-    modal.classList.add('show');
-
-    // Fetch anime detail for cover image and bangumi link
-    if (song.anime) {
-        fetchAnimeDetail(song.anime).then(detail => {
-            if (!detail) return;
-            if (detail.image && cover) {
-                cover.src = detail.image;
-                cover.style.display = '';
-                if (fallback) fallback.style.display = 'none';
-                // Save cover back to song and favorites
-                song.coverImage = detail.image;
-                const favs = getFavorites();
-                const fi = favs.findIndex(f => f.title === song.title && f.anime === song.anime);
-                if (fi >= 0 && !favs[fi].coverImage) {
-                    favs[fi].coverImage = detail.image;
-                    saveFavorites(favs);
-                    renderFavorites();
-                }
-            }
-            if (detail.bangumiId && bgmLink) {
-                bgmLink.href = `https://bgm.tv/subject/${detail.bangumiId}`;
-                bgmLink.style.display = '';
-            }
-        });
-    }
-}
-
-function hideMusicPlayer() {
-    if (musicUseAudio) {
-        audio.pause();
-        musicUseAudio = false;
-    }
-    const modal = $('musicModal');
-    if (modal) modal.classList.remove('show');
-    if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
-    stopMusicProgress();
-    playlist.playing = false;
-    playlist.currentIndex = -1;
-    const mIcon = $('musicPlayIcon');
-    if (mIcon) mIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
-    renderFavorites();
-}
-
-function stopMusicPlayer() {
-    if (musicUseAudio) {
-        audio.pause();
-        musicUseAudio = false;
-    }
-    hideMusicPlayer();
-}
-
-function toggleMusicPlay() {
-    // B站 audio mode
-    if (musicUseAudio) {
-        if (audio.paused || audio.ended) {
-            audio.play();
-        } else {
-            audio.pause();
-        }
-        return;
-    }
-    if (!ytPlayer || !ytReady) { notify('播放器加载中，请稍后再试'); return; }
-    const state = ytPlayer.getPlayerState();
-    if (state === YT.PlayerState.PLAYING) {
-        ytPlayer.pauseVideo();
-    } else {
-        audio.pause();
-        gameState.isPlaying = false;
-        $('visualizer')?.classList.add('hidden');
-        $('playIcon').innerHTML = '<path d="M8 5v14l11-7z"/>';
-        ytPlayer.playVideo();
-    }
-}
-
-function toggleMusicFav() {
-    const song = playlist.songs[playlist.currentIndex];
-    if (!song) return;
-    const favs = getFavorites();
-    const idx = favs.findIndex(f => f.title === song.title && f.anime === song.anime);
-    if (idx >= 0) {
-        favs.splice(idx, 1);
-        notify('已取消收藏');
-    } else {
-        favs.push({ ...song });
-        notify('已收藏 ♡');
-    }
-    saveFavorites(favs);
-    updateMusicHeartUI(song);
-    renderFavorites();
-}
-
-function updateMusicHeartUI(song) {
-    if (!song) return;
-    const btn = $('musicHeartBtn');
-    if (!btn) return;
-    const fav = isFavorite(song.title, song.anime);
-    btn.classList.toggle('favorited', fav);
-    const icon = $('musicHeartIcon');
-    if (icon) icon.setAttribute('fill', fav ? 'currentColor' : 'none');
-}
-
-// Music modal progress tracking
-function startMusicProgress() {
-    stopMusicProgress();
-    musicProgressInterval = setInterval(() => {
-        if (!ytPlayer || !ytPlayer.getCurrentTime) return;
-        const cur = ytPlayer.getCurrentTime();
-        const dur = ytPlayer.getDuration();
-        if (dur > 0) {
-            const pct = (cur / dur * 100) + '%';
-            $('musicProgressFill').style.width = pct;
-            $('musicProgressDot').style.left = pct;
-            $('musicCurrent').textContent = formatTime(cur);
-            $('musicDuration').textContent = formatTime(dur);
-        }
-    }, 500);
-}
-
-function stopMusicProgress() {
-    if (musicProgressInterval) { clearInterval(musicProgressInterval); musicProgressInterval = null; }
-}
-
-function removeFavorite(index) {
-    const favs = getFavorites();
-    favs.splice(index, 1);
-    saveFavorites(favs);
-    renderFavorites();
-    updateHeartUI();
-}
-
-function clearFavorites() {
-    if (!confirm('确定清空所有收藏吗？')) return;
-    stopMusicPlayer();
-    saveFavorites([]);
-    renderFavorites();
-    updateHeartUI();
-    notify('收藏已清空');
-}
-
 // Shared volume control for native audio and YouTube
 const PLAYER_VOLUME_KEY = 'player_volume_v1';
 let playerVolume = (() => {
@@ -1626,7 +1136,7 @@ function applyPlayerVolume() {
     audio.volume = playerVolume / 100;
     $('libraryPreviewAudio').volume = playerVolume / 100;
     if (ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(playerVolume);
-    for (const id of ['volSlider', 'fpVolRange', 'musicVolRange', 'libraryVolRange']) {
+    for (const id of ['volSlider', 'fpVolRange', 'libraryVolRange']) {
         const slider = $(id);
         if (slider) slider.value = String(playerVolume);
     }
@@ -1651,8 +1161,6 @@ function updateVolIcon() {
     const svg = muted ? svgMuted : (low ? svgLow : svgHigh);
     const icon = $('fpVolIcon');
     if (icon) icon.innerHTML = svg;
-    const mIcon = $('musicVolIcon');
-    if (mIcon) mIcon.innerHTML = svg;
 }
 
 applyPlayerVolume();
@@ -1672,20 +1180,11 @@ function getCustomSongs() {
 }
 
 function setCustomSongs(songs) {
-    _customSongsCache = songs;
     localStorage.setItem(CUSTOM_SONGS_KEY, JSON.stringify(songs));
+    _customSongsCache = songs;
     updateFilterCount();
     updateCustomSongsUI();
     if (!$('v-library').classList.contains('hidden')) renderLibrary();
-}
-
-function addCustomSong(song) {
-    const songs = getCustomSongs();
-    // Prevent exact duplicates
-    if (songs.some(s => s.title === song.title && s.anime === song.anime)) return false;
-    songs.push(song);
-    setCustomSongs(songs);
-    return true;
 }
 
 function removeCustomSong(index) {
@@ -1769,140 +1268,71 @@ function recordPresentedQuestion() {
     saveRecentGames([...games, round]);
 }
 
-// Fetch Bangumi index via CORS proxy
-const CORS_PROXY = 'https://cors-anywhere.fly.dev/';
-async function fetchIndexViaProxy(indexId, allSubjects) {
-    let offset = 0;
-    while (true) {
-        const apiUrl = `https://api.bgm.tv/v0/indices/${indexId}/subjects?limit=100&offset=${offset}`;
-        const controller = new AbortController();
-        const tid = setTimeout(() => controller.abort(), BANGUMI_PAGE_TIMEOUT);
-        try {
-            const res = await fetch(CORS_PROXY + apiUrl, { signal: controller.signal });
-            clearTimeout(tid);
-            if (!res.ok) return false;
-            const data = await res.json();
-            const batch = data.data || [];
-            allSubjects.push(...batch);
-            if (batch.length < 100) break;
-            offset += 100;
-        } catch (e) { clearTimeout(tid); console.error('[Bangumi] fetchSubjects:', e); return false; }
-    }
-    return true;
-}
-
-// Fallback: parse Bangumi index HTML page via proxy
-async function fetchIndexViaHtml(indexId, allSubjects) {
-    const pageUrl = `https://bgm.tv/index/${indexId}`;
-    const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), BANGUMI_PAGE_TIMEOUT);
-    try {
-        const res = await fetch(CORS_PROXY + pageUrl, { signal: controller.signal });
-        clearTimeout(tid);
-        if (!res.ok) return;
-        const html = await res.text();
-        const regex = /id="item_(\d+)"[^]*?<a href="\/subject\/\d+" class="l">([^<]+)<\/a>/gs;
-        let match;
-        while ((match = regex.exec(html)) !== null) {
-            const id = parseInt(match[1]);
-            const name = match[2].trim();
-            const typeMatch = html.substring(match.index, match.index + 600).match(/subject_type_(\d+)/);
-            const type = typeMatch ? parseInt(typeMatch[1]) : 0;
-            allSubjects.push({ id, name, name_cn: '', type });
-        }
-    } catch (e) { clearTimeout(tid); console.error('[Bangumi] parseSubjectResponse:', e); }
-}
-
-// Import anime from Bangumi index and search for songs
+// Fetch Bangumi index and match published themes by exact Bangumi subject ID.
 async function importFromBangumi(indexId) {
-    const statusEl = $('importStatus');
-    const progressEl = $('importProgress');
-    const progressWrapper = $('importProgressWrapper');
-    if (statusEl) statusEl.textContent = '获取目录中...';
-    if (progressEl) progressEl.style.width = '0%';
-    if (progressWrapper) progressWrapper.style.display = 'block';
-
-    // Step 1: Try local JSON file first (no CORS issues)
-    let allSubjects = [];
+    const status = $('importStatus'), progress = $('importProgress'), wrapper = $('importProgressWrapper');
+    status.textContent = '正在读取 Bangumi 目录…';
+    progress.style.width = '0%';
+    wrapper.style.display = 'block';
     try {
-        const localRes = await fetch(`index_${indexId}.json`);
-        if (localRes.ok) {
-            const localData = await localRes.json();
-            allSubjects = (localData.items || []).map(x => ({ ...x, type: 2 }));
-        }
-    } catch (e) { console.error('[Bangumi] loadLocal:', e); }
-
-    // Step 2: If no local file, try CORS proxy
-    if (allSubjects.length === 0) {
-        const apiOk = await fetchIndexViaProxy(indexId, allSubjects);
-        if (!apiOk) {
-            await fetchIndexViaHtml(indexId, allSubjects);
-        }
-    }
-    if (allSubjects.length === 0) { notify('呜喵~ 目录获取失败了...请检查目录号或联系开发者添加喵'); return; }
-
-    // Filter to anime only (type=2)
-    const animeList = allSubjects.filter(s => s.type === 2);
-    if (animeList.length === 0) { notify('喵呜~ 这个目录里没有动画呢...'); return; }
-
-    if (statusEl) statusEl.textContent = `找到 ${animeList.length} 部动画，搜索歌曲中...`;
-
-    // Step 2: For each anime, search for songs via AniList + iTunes
-    let addedCount = 0;
-    const lowConfSongs = [];
-
-    for (let i = 0; i < animeList.length; i++) {
-        const anime = animeList[i];
-        const animeName = anime.name_cn || anime.name;
-        if (progressEl) progressEl.style.width = ((i + 1) / animeList.length * 100) + '%';
-        if (statusEl) statusEl.textContent = `[${i + 1}/${animeList.length}] ${animeName}`;
-
-        // A Bangumi collection can intentionally include anime already in the official pools.
-        // addCustomSong handles exact repeats within the imported pool.
-
-        // Get romaji title from AniList for better iTunes search
-        let searchTitle = anime.name; // Japanese name
-
-        try {
-            const aq = `query($s:String){Media(search:$s,type:ANIME){title{romaji native}}}`;
-            // Timeout required — a hung AniList request used to stall the whole import loop
-            const actl = new AbortController();
-            const atid = setTimeout(() => actl.abort(), ANILIST_TIMEOUT);
-            const ares = await fetch('https://graphql.anilist.co', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ query: aq, variables: { s: animeName } }),
-                signal: actl.signal
-            });
-            clearTimeout(atid);
-            const adata = await ares.json();
-            if (adata.data?.Media?.title?.romaji) {
-                searchTitle = adata.data.Media.title.romaji;
-            }
-        } catch (e) { console.error('[Bangumi] AniList search:', e); }
-
-        // Search iTunes for songs — pass Japanese name for album matching
-        const songs = await searchItunesForAnime(searchTitle, animeName, anime.name);
-        for (const song of songs) {
-            if (addCustomSong({ ...song, origin: 'bangumi', bangumiIndexId: indexId })) {
-                addedCount++;
-                if (song._importScore && song._importScore < 80) {
-                    lowConfSongs.push(song);
-                }
-            }
+        const subjects = await fetchBangumiIndex(indexId);
+        if (!subjects.length) { status.textContent = '这个目录里没有动画条目。'; return; }
+        const bySubject = new Map();
+        for (const song of builtinSongs) {
+            if (!song.bangumiId || !['OP', 'ED'].includes(song.type)) continue;
+            if (!bySubject.has(song.bangumiId)) bySubject.set(song.bangumiId, []);
+            bySubject.get(song.bangumiId).push(song);
         }
 
-        // Small delay to avoid rate limiting
-        await new Promise(r => setTimeout(r, 300));
+        const found = [];
+        let unmatched = 0;
+        for (const [i, anime] of subjects.entries()) {
+            status.textContent = `[${i + 1}/${subjects.length}] ${anime.name_cn || anime.name}`;
+            const songs = bySubject.get(anime.id) || await searchImportedAnime(anime);
+            if (!songs.length) unmatched++;
+            for (const song of songs) found.push({ ...song, bangumiId: anime.id, origin: 'bangumi', bangumiIndexId: indexId });
+            progress.style.width = ((i + 1) / subjects.length * 100) + '%';
+        }
+        const existing = getCustomSongs();
+        const seen = new Set(existing.map(trackKey));
+        const added = found.filter(song => {
+            const key = trackKey(song);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+        if (added.length) setCustomSongs([...existing, ...added]);
+        const details = [`目录含 ${subjects.length} 部动画`, `新增 ${added.length} 首`];
+        if (found.length > added.length) details.push(`跳过重复 ${found.length - added.length} 首`);
+        if (unmatched) details.push(`${unmatched} 部未匹配到歌曲`);
+        const uncertain = added.filter(song => song._importScore && song._importScore < 80).length;
+        if (uncertain) details.push(`${uncertain} 首匹配度较低，建议试听确认`);
+        status.textContent = details.join('，') + '。';
+        notify(status.textContent);
+    } catch (error) {
+        status.textContent = error.name === 'TimeoutError' || error instanceof TypeError
+            ? '读取 Bangumi 超时或网络不可用，请检查网络后重试。'
+            : error.name === 'QuotaExceededError' ? '浏览器存储空间不足，未保存本次导入。'
+            : error.message || '导入失败，请稍后重试。';
+    } finally {
+        wrapper.style.display = 'none';
     }
+}
 
-    if (lowConfSongs.length > 0) {
-        await new Promise(r => setTimeout(r, 500));
-        if (statusEl) statusEl.textContent = `导入完成！新增 ${addedCount} 首歌曲。${lowConfSongs.length} 首匹配度较低的歌曲已自动添加，导入的歌曲可能与番剧匹配度较低，请自己查看修改喵~`;
-    }
-    if (progressEl) progressEl.style.width = '100%';
-    if (progressWrapper) setTimeout(() => { progressWrapper.style.display = 'none'; }, 2000);
-    notify(`导入成功啦喵！新增了 ${addedCount} 首歌曲呢~`);
+async function searchImportedAnime(anime) {
+    const name = anime.name_cn || anime.name;
+    let romaji = anime.name || name;
+    try {
+        const response = await fetch('https://graphql.anilist.co', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: 'query($s:String){Media(search:$s,type:ANIME){title{romaji}}}', variables: { s: anime.name || name } }),
+            signal: AbortSignal.timeout(ANILIST_TIMEOUT)
+        });
+        if (response.ok) romaji = (await response.json()).data?.Media?.title?.romaji || romaji;
+    } catch { /* iTunes can also search the native title. */ }
+    const songs = await searchItunesForAnime(romaji, name, anime.name);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    return songs;
 }
 
 // Search iTunes for anime OP/ED songs — with scoring to ensure anime relevance
@@ -2197,79 +1627,44 @@ const ANIME_ALT_NAMES = {
     '绊のAllelle': '绊のアリル',
 };
 
-// Is this a high-confidence match?
-function isHighConfidenceMatch(result, animeName) {
-    if (!result) return false;
-    const cn = result.name_cn || '';
-    const jp = result.name || '';
-    // Exact match
-    if (cn === animeName || jp === animeName) return true;
-    // Result name starts with search AND search is at least 60% of result name length
-    if (cn.startsWith(animeName) && animeName.length >= cn.length * 0.6) return true;
-    if (jp.startsWith(animeName) && animeName.length >= jp.length * 0.6) return true;
-    // Search starts with result name (e.g. "有时俄语会遮不住" for result "不时轻声地...")
-    if (animeName.startsWith(cn) && cn.length >= 2) return true;
-    if (animeName.startsWith(jp) && jp.length >= 2) return true;
-    return false;
+function setBangumiDetailLink(link, song, resolvedId) {
+    const validId = id => Number.isSafeInteger(id) && id > 0;
+    let id = song.bangumiId;
+    if (!validId(id) && song.anilistId) {
+        id = builtinSongs.find(item => item.anilistId === song.anilistId && validId(item.bangumiId))?.bangumiId;
+    }
+    if (!validId(id)) id = resolvedId;
+    const direct = validId(id);
+    const text = direct ? '查看番剧详情' : '在 Bangumi 搜索番剧';
+    link.href = direct ? `https://bgm.tv/subject/${id}` :
+        `https://bgm.tv/subject_search/${encodeURIComponent(animeLabel(song))}?cat=2`;
+    link.title = text;
+    link.setAttribute('aria-label', text);
+    link.textContent = text;
 }
 
-// Fetch anime detail: image + bangumi ID, guaranteed useful result
 async function fetchAnimeDetail(animeName) {
     const cached = animeDetailCache.get(animeName);
     if (cached) return cached;
 
-    let result = { image: '', bangumiId: null, titleRomaji: '' };
-    let bgmFallback = null; // low-confidence Bangumi result as last resort
-
-    // Step 1: Try Bangumi with Chinese name
-    const bgmList = await searchBangumi(animeName);
-    const bgmBest = pickBestBGMResult(bgmList, animeName);
-    if (bgmBest) {
-        if (isHighConfidenceMatch(bgmBest, animeName)) {
-            // High confidence match
-            result.bangumiId = bgmBest.id;
-            if (bgmBest.images?.large) result.image = bgmBest.images.large;
-        } else {
-            // Low confidence - save as fallback
-            bgmFallback = bgmBest;
-        }
+    const result = { image: '', bangumiId: null, titleRomaji: '' };
+    const normalize = name => String(name || '').trim().normalize('NFKC').toLowerCase();
+    const names = [animeName, ANIME_ALT_NAMES[animeName]].filter(Boolean).map(normalize);
+    function useResults(list, query) {
+        const exact = list.find(item => item.type === 2 && [item.name_cn, item.name].some(name => names.includes(normalize(name))));
+        if (exact) result.bangumiId = exact.id;
+        const cover = exact || pickBestBGMResult(list, query);
+        if (!result.image && cover?.images?.large) result.image = cover.images.large;
     }
+    useResults(await searchBangumi(animeName), animeName);
+    const media = await searchAniList(animeName);
+    if (media?.coverImage?.large) result.image = media.coverImage.large;
+    if (media?.title?.romaji) result.titleRomaji = media.title.romaji;
 
-    // Step 2: Try AniList (provides cover images + romaji title)
-    const anilistMedia = await searchAniList(animeName);
-    if (anilistMedia) {
-        if (anilistMedia.coverImage?.large) result.image = anilistMedia.coverImage.large;
-        if (anilistMedia.title?.romaji) result.titleRomaji = anilistMedia.title.romaji;
+    for (const alias of new Set([ANIME_ALT_NAMES[animeName], result.titleRomaji])) {
+        if (!result.bangumiId && alias && alias !== animeName) useResults(await searchBangumi(alias), alias);
     }
-
-    // Step 3: If no high-confidence Bangumi match, try romaji name from AniList
-    if (!result.bangumiId && result.titleRomaji) {
-        const bgmList2 = await searchBangumi(result.titleRomaji);
-        const bgmBest2 = pickBestBGMResult(bgmList2, animeName);
-        if (bgmBest2) {
-            result.bangumiId = bgmBest2.id;
-            if (!result.image && bgmBest2.images?.large) result.image = bgmBest2.images.large;
-        }
-    }
-
-    // Step 4: If still no Bangumi ID, try known alternative names
-    if (!result.bangumiId && ANIME_ALT_NAMES[animeName]) {
-        const altName = ANIME_ALT_NAMES[animeName];
-        const bgmList3 = await searchBangumi(altName);
-        const bgmBest3 = pickBestBGMResult(bgmList3, altName);
-        if (bgmBest3) {
-            result.bangumiId = bgmBest3.id;
-            if (!result.image && bgmBest3.images?.large) result.image = bgmBest3.images.large;
-        }
-    }
-
-    // Step 5: Last resort - use the low-confidence Bangumi result
-    if (!result.bangumiId && bgmFallback) {
-        result.bangumiId = bgmFallback.id;
-        if (!result.image && bgmFallback.images?.large) result.image = bgmFallback.images.large;
-    }
-
-    animeDetailCache.set(animeName, result);
+    if (result.image || result.bangumiId || result.titleRomaji) animeDetailCache.set(animeName, result);
     return result;
 }
 
@@ -2312,14 +1707,13 @@ function showAnimeDetail(song, { auto = false } = {}) {
     }
     placeholder.style.display = localCover ? 'none' : 'flex';
 
-    // Safe fallback: Bangumi search URL (always works)
-    bangumiLink.href = `https://bgm.tv/search/subject/${encodeURIComponent(song.anime)}`;
+    setBangumiDetailLink(bangumiLink, song);
 
     if (!modal.classList.contains('show')) detailReturnFocus = auto ? null : document.activeElement;
     modal.classList.add('show');
     if (!auto) modal.querySelector('.detail-close')?.focus();
 
-    if (!auto || !localCover) fetchAnimeDetail(song.anime).then(detail => {
+    if (!auto || !localCover) fetchAnimeDetail(animeLabel(song)).then(detail => {
         if (!detail || requestId !== detailRequestId || !modal.classList.contains('show')) return;
         const detailCover = localCover || detail.image;
         if (detailCover) {
@@ -2340,9 +1734,7 @@ function showAnimeDetail(song, { auto = false } = {}) {
             }
         }
         if (detail.titleRomaji) romaji.textContent = detail.titleRomaji;
-        if (detail.bangumiId) {
-            bangumiLink.href = `https://bgm.tv/subject/${detail.bangumiId}`;
-        }
+        if (detail.bangumiId) setBangumiDetailLink(bangumiLink, song, detail.bangumiId);
     });
 
     if (!auto) searchAndLoadFullSong(song);
@@ -2619,10 +2011,8 @@ function showView(viewName) {
     if (viewName !== 'library') stopLibraryPreview();
     if (roomUnsub) { roomUnsub(); roomUnsub = null; }
     stopFullPlayer();
-    hideMusicPlayer();
     stopQuizYT();
     if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
-    stopMusicProgress();
     audio.pause();
     gameState.isPlaying = false;
     $('visualizer')?.classList.add('hidden');
@@ -2665,7 +2055,8 @@ function startMode(mode, sourceSongs = null, poolName = '') {
         return;
     }
     gameState.activePool = pool;
-    const enoughAnime = new Set(pool.map(animeLabel)).size >= 4;
+    const keyForTitle = animeAnswerKeyFor(pool);
+    const enoughAnime = new Set(pool.map(song => keyForTitle(animeLabel(song)))).size >= 4;
     const enoughArtists = new Set(pool.map(s => s.artist)).size >= 4;
     const seasonDistractors = !sourceSongs && filterState.source?.startsWith('season:')
         ? (QUARTER_CATALOG[filterState.source.slice(7)] || []).filter(song => !filterState.types.size || filterState.types.has(song.type))
@@ -2933,15 +2324,17 @@ function clearQuizMediaTimeout() {
 function armQuizMediaTimeout(reason, delay = 12000, youtubeConnection = false) {
     clearQuizMediaTimeout();
     const generation = gameState.fetchGeneration;
+    const recording = gameState.lastAudioResult;
+    const hasBackup = recording?.alternatives?.some(item => item.source !== recording.source);
     quizMediaTimeout = setTimeout(() => {
         quizMediaTimeout = null;
         if (generation !== gameState.fetchGeneration) return;
-        if (youtubeConnection) {
+        if (youtubeConnection && !hasBackup) {
             gameState.youtubeUnavailableUntil = Date.now() + 60000;
             gameState.youtubeFailureReason = reason;
         }
         recoverQuestionAudio(reason);
-    }, delay);
+    }, hasBackup ? Math.min(5000, delay) : delay);
 }
 
 function loadQuestion() {
@@ -2956,6 +2349,7 @@ function loadQuestion() {
     gameState.failedAudioSources = new Set();
     gameState.failedBiliVideos = new Set();
     gameState.failedYtVideos = new Set();
+    gameState.failedItunesUrls = new Set();
     const gen = ++gameState.fetchGeneration;
     if (gameState.questionIndex >= gameState.playlist.length) {
         endGame();
@@ -2969,6 +2363,7 @@ function loadQuestion() {
         if (!record) { gameState.viewingHistory = false; return; }
         gameState.correctAnime = record.song.anime;
         gameState.currentSong = record.song;
+        gameState.lastAudioResult = null;
         gameState.isLocked = true;
         audio.pause();
         gameState.isPlaying = false;
@@ -2985,13 +2380,14 @@ function loadQuestion() {
         renderHistoryOptions(record);
         showSongInfo(record.isCorrect);
         // Fetch audio for playback during review
-        fetchAudio(record.song.title, record.song.artist, record.song.anime).then(result => {
+        fetchAudio(record.song.title, record.song.artist, record.song.anime, record.song.type).then(result => {
             if (gen !== gameState.fetchGeneration) return;
             if (!result) {
                 $('playerStatus').textContent = '回顾模式 — 无音频';
                 return;
             }
             gameState.lastAudioResult = result;
+            $('rejectAnswerAudio').disabled = false;
             const url = result.url;
             if (url.startsWith('yt:')) {
                 quizYT.active = true;
@@ -3039,7 +2435,7 @@ function loadQuestion() {
     const prepared = gameState.audioPrefetch?.take(audioResultKey(q.title, q.artist, q.anime, q.type, audioSourcePref));
     gameState.audioPrefetch?.cancel();
     const signal = gameState.questionLoad?.controller.signal;
-    const resolved = prepared ? prepared.then(result => (result?.source === 'youtube' && Date.now() < (gameState.youtubeUnavailableUntil || 0) ? null : result) || (gen === gameState.fetchGeneration
+    const resolved = prepared ? prepared.then(result => (isRejectedAudio(q, result) || (result?.source === 'youtube' && Date.now() < (gameState.youtubeUnavailableUntil || 0)) ? null : result) || (gen === gameState.fetchGeneration
         ? fetchAudio(q.title, q.artist, q.anime, q.type, signal) : null)) : fetchAudio(q.title, q.artist, q.anime, q.type, signal);
     resolved.then(result => {
         if (gen !== gameState.fetchGeneration) return;
@@ -3077,17 +2473,19 @@ function prepareQuestionAudio(result, generation) {
     gameState.isPlaying = false;
     rememberResolvedAudio(gameState.currentSong, result);
     const label = sourceLabel(result.source);
+    const hasOtherSource = result.alternatives?.some(item => item.source !== result.source);
     if (result.url.startsWith('yt:')) {
         const videoId = result.url.slice(3);
         quizYT.active = true;
         quizYT.videoId = videoId;
         setQuizMediaState('buffering', `音频已找到 · 正在准备${label}播放器`);
+        if (hasOtherSource) armQuizMediaTimeout('YouTube启动较慢，尝试备用录音', 5000);
         ensureYouTubeAPI().then(player => {
             if (generation !== gameState.fetchGeneration || quizYT.videoId !== videoId) return;
             // Load & start immediately; onYtStateChange flips to playing when it actually starts.
             if (player && player.loadVideoById && ytReady) {
                 player.loadVideoById({ videoId, startSeconds: 0 });
-                armQuizMediaTimeout('YouTube播放启动超时', 10000, true);
+                if (!hasOtherSource) armQuizMediaTimeout('YouTube播放启动超时', 10000, true);
             } else {
                 setQuizMediaState('awaiting-play', `音频已找到 · ${label} · 点击播放`);
             }
@@ -3146,6 +2544,8 @@ async function recoverQuestionAudio(reason) {
     } else if (failedSource === 'youtube' && gameState.lastAudioResult?.ytVideoId) {
         if (!gameState.failedYtVideos) gameState.failedYtVideos = new Set();
         gameState.failedYtVideos.add(gameState.lastAudioResult.ytVideoId);
+    } else if (failedSource === 'itunes' && gameState.lastAudioResult.url) {
+        gameState.failedItunesUrls.add(gameState.lastAudioResult.url);
     } else if (failedSource) {
         gameState.failedAudioSources.add(failedSource);
     }
@@ -3155,7 +2555,7 @@ async function recoverQuestionAudio(reason) {
     gameState.mediaRetryCount++;
     if (gameState.mediaRetryCount > 5) {
         gameState.recoveringAudio = false;
-        skipUnplayableQuestion('所有音频来源均不可用，已跳过此题');
+        skipUnplayableQuestion('所有音频来源均不可用');
         return;
     }
 
@@ -3165,13 +2565,13 @@ async function recoverQuestionAudio(reason) {
     audio.pause();
     setQuizMediaState('switching', `${reason}，正在自动换源…`);
     const cacheKey = `${song.title}|${song.anime}`;
-    audioCache.delete(cacheKey);
     forgetResolvedAudio(song);
     let result = null;
     try {
         result = await fetchAudioInner(
             song.title, song.artist, song.anime, cacheKey, gameState.failedAudioSources, song.type || '', audioSourcePref,
-            { yt: gameState.failedYtVideos, bili: gameState.failedBiliVideos }, gameState.questionLoad?.controller.signal, song, gameState.lastAudioResult?.alternatives || []
+            { yt: gameState.failedYtVideos, bili: gameState.failedBiliVideos, itunes: gameState.failedItunesUrls },
+            gameState.questionLoad?.controller.signal, song, gameState.lastAudioResult?.alternatives || []
         );
     } catch (error) {
         console.error('[Audio] automatic recovery failed:', error);
@@ -3179,7 +2579,7 @@ async function recoverQuestionAudio(reason) {
     if (generation !== gameState.fetchGeneration) return;
     gameState.recoveringAudio = false;
     if (!result) {
-        skipUnplayableQuestion('没有可用的备用音频，已跳过此题');
+        skipUnplayableQuestion('没有可用的备用音频');
         return;
     }
     prepareQuestionAudio(result, generation);
@@ -3200,9 +2600,9 @@ async function retryQuestionAudio() {
     gameState.failedAudioSources = new Set();
     gameState.failedBiliVideos = new Set();
     gameState.failedYtVideos = new Set();
+    gameState.failedItunesUrls = new Set();
     gameState.mediaRetryCount = 0;
     const cacheKey = `${song.title}|${song.anime}`;
-    audioCache.delete(cacheKey);
     forgetResolvedAudio(song);
     if (gameState.lastAudioResult?.bvid) bilibiliAudioCache.delete(gameState.lastAudioResult.bvid);
     setQuizMediaState('switching', '正在重新加载音频…');
@@ -3216,7 +2616,7 @@ async function retryQuestionAudio() {
     if (generation !== gameState.fetchGeneration) return;
     gameState.recoveringAudio = false;
     if (!result) {
-        skipUnplayableQuestion('重新加载失败，已跳过此题');
+        skipUnplayableQuestion('重新加载失败');
         return;
     }
     prepareQuestionAudio(result, generation);
@@ -3232,41 +2632,21 @@ function buildBiliProxyUrl(cdnUrl, backupUrl = '', bvid = '') {
     return `${base}/api/search?stream=${encodeURIComponent(cdnUrl)}${backup}${video}`;
 }
 
-async function fetchBilibiliAudio(title, artist, anime, type, cacheKey, excludedBvids = new Set()) {
-    const aliases = {
-        titleCN: gameState.currentSong?.titleCN || '',
-        animeCN: gameState.currentSong?.animeCN || '',
-        animeNative: gameState.currentSong?.animeNative,
-        artistAliases: gameState.currentSong?.artistAliases
-    };
-    const biliResult = await searchBilibili(anime, title, artist, type, aliases);
-    if (!biliResult) return null;
-    const candidates = [biliResult, ...(biliResult._alternates || [])]
-        .filter(candidate => !excludedBvids.has(candidate.bvid)).slice(0, 4);
-    for (const candidate of candidates) {
-        const audioInfo = await getBilibiliAudioUrl(candidate.bvid);
-        if (!audioInfo?.url) continue;
-        const e = {
-            url: buildBiliProxyUrl(audioInfo.url, audioInfo.backupUrl, candidate.bvid),
-            source: 'bilibili',
-            bvid: candidate.bvid,
-            biliTitle: candidate.title,
-            biliDuration: audioInfo.duration
-        };
-        biliProxyState.down = false;
-        biliProxyState.reason = null;
-        audioCache.set(cacheKey, e);
-        return e;
-    }
-    return null;
-}
-
 // In-flight dedup: concurrent fetchAudio calls for the same song share one
 // network pipeline — rapid question navigation used to fire duplicate searches.
 const fetchAudioInFlight = new Map();
 const resolvedAudioCache = new Map();
 function audioResultKey(title, artist, anime, type, preference = audioSourcePref) {
     return [title, artist, anime, type, preference].map(value => String(value || '')).join('|');
+}
+function rejectionKey(song, candidate) {
+    if (!candidate) return '';
+    const id = candidate.source === 'youtube' ? candidate.ytVideoId || candidate.videoId :
+        candidate.source === 'bilibili' ? candidate.bvid : candidate.source === 'itunes' ? candidate.url : '';
+    return id ? JSON.stringify([song.title, song.artist, song.anime, song.type || '', candidate.source, id]) : '';
+}
+function isRejectedAudio(song, candidate) {
+    return rejectedAudio.has(rejectionKey(song, candidate));
 }
 function forgetResolvedAudio(song) {
     if (!song) return;
@@ -3308,13 +2688,14 @@ async function fetchAudio(title, artist, anime, songType = '', signal = null) {
     const inFlightKey = audioResultKey(title, artist, anime, type, preference);
     const cached = resolvedAudioCache.get(inFlightKey);
     const maxAge = cached?.source === 'bilibili' ? 20 * 60 * 1000 : 6 * 60 * 60 * 1000;
-    if (cached && !(cached.source === 'youtube' && Date.now() < (gameState.youtubeUnavailableUntil || 0)) &&
+    const identity = { title, artist, anime, type };
+    if (cached && !isRejectedAudio(identity, cached) && !(cached.source === 'youtube' && Date.now() < (gameState.youtubeUnavailableUntil || 0)) &&
         Date.now() - (cached.resolvedAt || 0) < maxAge) return cached;
     if (cached) resolvedAudioCache.delete(inFlightKey);
     if (!signal && fetchAudioInFlight.has(inFlightKey)) return fetchAudioInFlight.get(inFlightKey);
-    const p = fetchAudioInner(title, artist, anime, cacheKey, new Set(), type, preference, undefined, signal)
+    const p = fetchAudioInner(title, artist, anime, cacheKey, new Set(), type, preference, {}, signal)
         .then(result => {
-            if (signal?.aborted) return null;
+            if (signal?.aborted || isRejectedAudio(identity, result)) return null;
             if (result?.url) { result.resolvedAt = Date.now(); resolvedAudioCache.set(inFlightKey, result); }
             return result;
         });
@@ -3336,7 +2717,7 @@ async function searchQuizItunesCandidates(song, signal = null) {
             const candidates = ((await response.json()).results || []).filter(item => item.previewUrl).map(item => ({
                 source: 'itunes', url: item.previewUrl, title: item.trackName, artist: item.artistName, album: item.collectionName
             }));
-            const matches = rankAudioCandidates(song, candidates);
+            const matches = rankAudioCandidates(song, candidates.filter(item => !isRejectedAudio(song, item)));
             if (!matches.length) throw new Error('No matching iTunes recording');
             return matches;
         } finally { clearTimeout(timer); }
@@ -3359,8 +2740,8 @@ async function fetchAudioInner(title, artist, anime, cacheKey, excludedSources =
     excludedVideos = { yt: gameState.failedYtVideos, bili: gameState.failedBiliVideos }, signal = null, requestedSong = null, preferredCandidates = []) {
     if (signal?.aborted) return null;
     const song = requestedSong || (gameState.currentSong?.title === title && gameState.currentSong?.anime === anime &&
-        (!artist || gameState.currentSong.artist === artist) ? gameState.currentSong : null) ||
-        getAllSongs().find(item => item.title === title && item.anime === anime && (!artist || item.artist === artist)) ||
+        (!artist || gameState.currentSong.artist === artist) && (!songType || gameState.currentSong.type === songType) ? gameState.currentSong : null) ||
+        getAllSongs().find(item => item.title === title && item.anime === anime && (!artist || item.artist === artist) && (!songType || item.type === songType)) ||
         { title, artist, anime, type: songType };
     const useBili = sourcePreference !== 'itunes-youtube' && !excludedSources.has('bilibili');
     const useOthers = sourcePreference !== 'bilibili-only';
@@ -3369,8 +2750,8 @@ async function fetchAudioInner(title, artist, anime, cacheKey, excludedSources =
     if (song.itunesPreviewUrl) pinned.push({ source: 'itunes', url: song.itunesPreviewUrl, title, artist });
     if (song.youtubeVideoId) pinned.push({ source: 'youtube', videoId: song.youtubeVideoId, title, artist });
     if (song.bilibiliVideoId) pinned.push({ source: 'bilibili', bvid: song.bilibiliVideoId, title, artist });
-    const allowed = candidate => !excludedSources.has(candidate.source) && (
-        candidate.source === 'itunes' ? useOthers : candidate.source === 'youtube'
+    const allowed = candidate => !isRejectedAudio(song, candidate) && !excludedSources.has(candidate.source) && (
+        candidate.source === 'itunes' ? useOthers && !excludedVideos.itunes?.has(candidate.url) : candidate.source === 'youtube'
             ? useYoutube() && !excludedVideos.yt?.has(candidate.videoId)
             : candidate.source === 'bilibili' && useBili && !excludedVideos.bili?.has(candidate.bvid));
     async function resolveCandidate(candidate, alternatives) {
@@ -3379,15 +2760,18 @@ async function fetchAudioInner(title, artist, anime, cacheKey, excludedSources =
             itunesTrack: candidate.title, itunesArtist: candidate.artist, alternatives };
         if (candidate.source === 'youtube') return { url: `yt:${candidate.videoId}`, source: 'youtube', score: candidate.score,
             ytVideoId: candidate.videoId, alternatives };
-        const info = await getBilibiliAudioUrl(candidate.bvid, signal);
-        if (!info?.url || signal?.aborted) return null;
+        // Leave time for an already identified recording on another permitted service.
+        const hasBackup = alternatives.some(item => item.source !== 'bilibili' && allowed(item));
+        const info = await getBilibiliAudioUrl(candidate.bvid, signal, hasBackup ? 3000 : undefined);
+        if (!info?.url || signal?.aborted || !allowed(candidate)) return null;
         biliProxyState.down = false;
         biliProxyState.reason = null;
         return { url: buildBiliProxyUrl(info.url, info.backupUrl, candidate.bvid), source: 'bilibili', score: candidate.score,
             bvid: candidate.bvid, biliTitle: candidate.title, biliDuration: info.duration, alternatives };
     }
     const saved = [...pinned, ...rankAudioCandidates(song, preferredCandidates, { requireRelation: true })].filter(allowed);
-    for (const candidate of saved.filter(item => item.source !== 'youtube')) {
+    // An already verified Apple preview needs no proxy lookup.
+    for (const candidate of [...saved.filter(item => item.source === 'itunes'), ...saved.filter(item => item.source === 'bilibili')]) {
         const result = await resolveCandidate(candidate, saved);
         if (result) return result;
     }
@@ -3505,25 +2889,23 @@ function buildWrongOptions(song, guessType) {
         const artists = [...new Set(optionPool.map(s => s.artist).filter(a => a && a !== song.artist))];
         return shuffle(artists).slice(0, 3);
     }
-    const answer = animeLabel(song);
-    if (gameState.mode !== 'single') {
-        return shuffle([...new Set(optionPool.map(animeLabel).filter(name => name && name !== answer))]).slice(0, 3);
-    }
+    const keyForTitle = animeAnswerKeyFor(optionPool);
+    const answerKey = keyForTitle(animeLabel(song));
     const contextFor = entry => {
+        if (gameState.mode !== 'single') return [];
         const value = ANIME_QUESTION_CONTEXT[entry.anilistId] ?? ANIME_QUESTION_CONTEXT[animeLabel(entry)];
         return Array.isArray(value) ? value : [];
     };
     const [quarter, ...themes] = contextFor(song);
     const answerQuarter = song.season || quarter;
-    const answerKey = answer.normalize('NFKC');
     const candidates = new Map();
     for (const entry of optionPool) {
         const label = animeLabel(entry);
         if (!label) continue;
-        const key = label.normalize('NFKC');
+        const key = keyForTitle(label);
         if (key === answerKey) continue;
         const [release, ...otherThemes] = contextFor(entry);
-        const sameQuarter = answerQuarter && answerQuarter === (entry.season || release);
+        const sameQuarter = gameState.mode === 'single' && answerQuarter && answerQuarter === (entry.season || release);
         const overlap = otherThemes.filter(theme => themes.includes(theme)).length;
         const similarity = overlap ? overlap / (themes.length + otherThemes.length - overlap) : 0;
         const score = (sameQuarter ? 2 : 0) + similarity;
@@ -3596,13 +2978,19 @@ function useHint(which) {
     btn.textContent = content;
     btn.classList.add('used');
     btn.disabled = true;
-    const mult = (gameState.hints.h1 && gameState.hints.h2) ? 0.36 : 0.6;
-    notify('提示已使用，本题得分 ×' + mult);
 }
 
-function markAnswerOption(button, correctValue, selected) {
+function matchesQuizAnswer(value, answer, type) {
+    if (value === answer) return true;
+    if (type !== 'anime') return false;
+    const pool = gameState.mode === 'pk' ? SONGS : gameState.optionPool || gameState.activePool || [gameState.currentSong];
+    const keyForTitle = animeAnswerKeyFor(pool);
+    return keyForTitle(value) === keyForTitle(answer);
+}
+
+function markAnswerOption(button, correctValue, selected, type = gameState.guessType) {
     button.disabled = true;
-    const correct = button.textContent === correctValue;
+    const correct = matchesQuizAnswer(button.textContent, correctValue, type);
     if (!correct && !selected) return;
     if (correct) button.classList.add(selected ? 'correct' : 'reveal');
     else button.classList.add('wrong');
@@ -3626,7 +3014,7 @@ function handleAnswer(btn, selected) {
     $('playIcon').innerHTML = '<path d="M8 5v14l11-7z"/>';
 
     const correctValue = getGuessValue(gameState.currentSong, gameState.guessType);
-    const isCorrect = selected === correctValue;
+    const isCorrect = matchesQuizAnswer(selected, correctValue, gameState.guessType);
     const options = [...document.querySelectorAll('.opt-btn')];
     gameState.answerHistory.push({
         song: gameState.currentSong,
@@ -3685,6 +3073,7 @@ function showSongInfo(isCorrect) {
         badge.className = 'result-badge wrong';
         badge.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="vertical-align:-2px;margin-right:2px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>错误';
     }
+    $('rejectAnswerAudio').disabled = !gameState.lastAudioResult;
     $('songInfo').classList.add('show');
     $('reviewDetailBtn').style.display = '';
     $('gameAudioPanel').classList.add('answered');
@@ -3700,7 +3089,7 @@ function showCombo() {
 // =====================================================================
 let playLock = false;
 function togglePlay() {
-    if (playLock) return;
+    if (playLock && playLock.generation === gameState.fetchGeneration) return;
     if (gameState.isPlaying) {
         if (quizYT.active) {
             if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
@@ -3737,18 +3126,21 @@ function togglePlay() {
                 audio.currentTime = 0;
             }
             if (audioContext) audioContext.resume();
-            playLock = true;
+            const attempt = { generation: gameState.fetchGeneration };
+            playLock = attempt;
             gameState.isPlaying = true;
             $('visualizer').classList.remove('hidden');
             $('playIcon').innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
-            const lockTimeout = setTimeout(() => { playLock = false; }, 5000);
+            const lockTimeout = setTimeout(() => { if (playLock === attempt) playLock = false; }, 5000);
             audio.play().then(() => {
                 clearTimeout(lockTimeout);
-                playLock = false;
+                if (attempt.generation !== gameState.fetchGeneration) return;
+                if (playLock === attempt) playLock = false;
                 setQuizMediaState('playing', `正在播放 · ${sourceLabel(gameState.lastAudioResult?.source)}`);
             }).catch(error => {
                 clearTimeout(lockTimeout);
-                playLock = false;
+                if (attempt.generation !== gameState.fetchGeneration) return;
+                if (playLock === attempt) playLock = false;
                 gameState.isPlaying = false;
                 $('visualizer').classList.add('hidden');
                 $('playIcon').innerHTML = '<path d="M8 5v14l11-7z"/>';
@@ -3804,7 +3196,7 @@ audio.onended = () => {
         return;
     }
     gameState.isPlaying = false;
-    if (!musicUseAudio && !quizYT.active && !gameState.isLocked && gameState.mediaState === 'playing') {
+    if (!quizYT.active && !gameState.isLocked && gameState.mediaState === 'playing') {
         setQuizMediaState('ready', `试听结束 · ${sourceLabel(gameState.lastAudioResult?.source)}`);
     }
     $('visualizer').classList.add('hidden');
@@ -3815,7 +3207,7 @@ audio.ontimeupdate = () => {
     const lastResult = gameState.lastAudioResult;
     const duration = (lastResult && lastResult.source === 'bilibili') ? 30 : audio.duration;
     progressFill.style.width = (audio.currentTime / duration * 100) + '%';
-    if (!fpUseAudio && !musicUseAudio && !gameState.isLocked) updateQuizTime(audio.currentTime);
+    if (!fpUseAudio && !gameState.isLocked) updateQuizTime(audio.currentTime);
     // B站 quiz clip → stop at 30s (skip for detail modal full player)
     if (lastResult && lastResult.source === 'bilibili' && !fpUseAudio && audio.currentTime >= 30) {
         audio.pause();
@@ -3827,16 +3219,20 @@ audio.ontimeupdate = () => {
 };
 let audioRetryCount = 0;
 audio.oncanplay = () => {
-    if (fpUseAudio || musicUseAudio || quizYT.active || gameState.isLocked || gameState.mediaState !== 'buffering') return;
+    if (fpUseAudio || quizYT.active || gameState.isLocked || gameState.mediaState !== 'buffering') return;
+    if (gameState.mode === 'single' && !gameState.viewingHistory) {
+        if (!gameState.isPlaying) togglePlay();
+        return;
+    }
     setQuizMediaState('ready', `音频已就绪 · ${sourceLabel(gameState.lastAudioResult?.source)}`);
 };
 audio.onstalled = () => {
-    if (fpUseAudio || musicUseAudio || quizYT.active || gameState.isLocked) return;
+    if (fpUseAudio || quizYT.active || gameState.isLocked) return;
     if (gameState.mediaState === 'buffering') recoverQuestionAudio('音频连接停滞');
 };
 audio.onerror = () => {
-    if (fpUseAudio || musicUseAudio) {
-        notify(musicUseAudio || gameState.lastAudioResult?.source === 'bilibili'
+    if (fpUseAudio) {
+        notify(gameState.lastAudioResult?.source === 'bilibili'
             ? 'B站音频线路暂不可用，请稍后重试'
             : '呜喵~ 歌曲音频加载失败了，请稍后重试~');
         return;
@@ -3958,7 +3354,7 @@ function renderHistoryOptions(record) {
         btn.textContent = opt;
         btn.dataset.key = i + 1;
         btn.style.animationDelay = (i * 0.06) + 's';
-        markAnswerOption(btn, correctValue, opt === record.selected);
+        markAnswerOption(btn, correctValue, opt === record.selected, record.guessType || 'anime');
         grid.appendChild(btn);
     });
 }
@@ -4061,7 +3457,7 @@ function initFilters() {
 
 function applyLibraryPreset(id) {
     const preset = LIBRARY_PRESETS.find(item => item.id === id);
-    if (!preset || !PRESET_POOLS[id]?.length) return;
+    if (id !== 'all' && (!preset || !PRESET_POOLS[id]?.length)) return;
     filterState.types.clear();
     filterState.watchedOnly = false;
     $('typeChips').querySelectorAll('.settings-chip').forEach((button, index) => {
@@ -4070,12 +3466,55 @@ function applyLibraryPreset(id) {
     $('watchedOnlyFilter').checked = false;
     $('libraryOnlyWatched').checked = false;
     try { localStorage.setItem('watched_only_v1', '0'); } catch {}
-    setSourceFilter(`preset:${id}`);
+    setSourceFilter(id === 'all' ? null : `preset:${id}`);
     if (!$('v-library').classList.contains('hidden')) renderLibrary();
-    notify(`已切换到${preset.label}`);
+    notify(`已切换到${preset?.label || '全部歌曲'}`);
 }
 
-let lastOfficialSource = 'builtin';
+let lastOfficialSource = sourceSelection(filterState.source).group === 'official' ? filterState.source : 'builtin';
+const pickerYears = [...new Set(publishedSeasons.map(key => key.slice(0, 4)))];
+
+function showPickerYear(picker, year) {
+    if (!pickerYears.includes(year) || picker.dataset.year === year) return;
+    picker.dataset.year = year;
+    const early = year <= '2010';
+    picker.querySelectorAll('[data-picker-year]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.pickerYear === (early ? 'early' : year)));
+    });
+    const select = picker.querySelector('select');
+    if (select) {
+        select.hidden = !early;
+        if (early) select.value = year;
+    }
+    picker.querySelector('.picker-quarter-title').textContent = year + ' 年季度';
+    const quarters = [['01', '冬番'], ['04', '春番'], ['07', '夏番'], ['10', '秋番']];
+    const mix = picker.id === 'mixSeasonPicker';
+    picker.querySelector('.picker-quarters').innerHTML = quarters.flatMap(([month, name]) => {
+        const key = year + '-' + month;
+        if (!publishedSeasons.includes(key)) return [];
+        const label = `<strong>${name}</strong><span>${Number(month)} 月</span>`;
+        return mix ? `<label class="picker-quarter"><input type="checkbox" data-mix-source="season:${key}" ${filterState.mix.seasons.includes(key) ? 'checked' : ''}>${label}</label>` :
+            `<button type="button" class="picker-quarter" data-source="season:${key}" aria-pressed="${filterState.source === 'season:' + key}">${label}</button>`;
+    }).join('');
+}
+
+function initQuarterPicker(picker, year) {
+    const earlyYears = pickerYears.filter(y => y <= '2010');
+    const yearButton = (value, label) => `<button type="button" class="picker-year" data-picker-year="${value}" aria-pressed="false">${label}</button>`;
+    picker.innerHTML = `<div class="picker-layout"><div><div class="picker-heading">年份</div><div class="picker-years" role="group" aria-label="浏览年份">
+        ${pickerYears.filter(y => y > '2010').map(y => yearButton(y, y)).join('')}
+        ${earlyYears.length ? yearButton('early', '2010 及以前') : ''}</div></div>
+        <div class="picker-season"><div class="picker-heading"><span class="picker-quarter-title"></span>
+        ${earlyYears.length ? `<select aria-label="选择早期年份" hidden>${earlyYears.map(y => `<option value="${y}">${y} 年</option>`).join('')}</select>` : ''}</div>
+        <div class="picker-quarters" role="group" aria-label="季度"></div></div></div>`;
+    picker.addEventListener('click', event => {
+        const value = event.target.closest('[data-picker-year]')?.dataset.pickerYear;
+        if (value) showPickerYear(picker, value === 'early' ? picker.querySelector('select').value : value);
+    });
+    picker.querySelector('select')?.addEventListener('change', event => showPickerYear(picker, event.target.value));
+    showPickerYear(picker, year || pickerYears[0]);
+}
+
 function setSourceFilter(source) {
     filterState.source = source;
     if (source && source !== 'custom' && source !== 'mix' && !getPresetId(source)) lastOfficialSource = source;
@@ -4083,6 +3522,7 @@ function setSourceFilter(source) {
     if (source?.startsWith('season:')) {
         selectedLibrarySeason = source.slice(7);
         selectedLibraryYear = selectedLibrarySeason.slice(0, 4);
+        showPickerYear($('seasonSourceChips'), selectedLibraryYear);
     }
     renderSourceFilter();
     updateFilterCount();
@@ -4112,10 +3552,7 @@ function renderSourceFilter() {
         const key = input.dataset.mixSource;
         input.checked = key.startsWith('season:') ? filterState.mix.seasons.includes(key.slice(7)) : !!filterState.mix[key];
     });
-    document.querySelectorAll('[data-mix-year]').forEach(group => {
-        const quarters = publishedSeasons.filter(key => key.startsWith(`${group.dataset.mixYear}-`));
-        group.querySelector('.mix-year-count').textContent = `${quarters.filter(key => filterState.mix.seasons.includes(key)).length} / ${quarters.length} 季度`;
-    });
+    $('mixSeasonCount').textContent = `已选 ${filterState.mix.seasons.length} 季`;
     $('legacyMixNotice').classList.toggle('hidden', !filterState.mix.legacy);
 }
 function initSourceFilter() {
@@ -4131,12 +3568,12 @@ function initSourceFilter() {
         { label: '选择季度', official: 'season' }
     ].map(option => `<button type="button" class="settings-chip" data-official-source="${option.official}">${option.label}</button>`).join('');
     const seasons = publishedSeasons;
-    const years = [...new Set(seasons.map(key => key.slice(0, 4)))];
-    $('seasonSourceChips').innerHTML = years.map((year, index) => `<details class="source-year-group" ${index === 0 ? 'open' : ''}><summary>${year} 年</summary><div class="source-year-quarters">${seasons.filter(key => key.startsWith(`${year}-`)).map(key => `<button type="button" class="settings-chip" data-source="season:${key}">${key.slice(5)} 月</button>`).join('')}</div></details>`).join('');
+    initQuarterPicker($('seasonSourceChips'), sourceSelection(filterState.source).season?.slice(0, 4));
     $('mixSourceGroup').innerHTML = `<p id="legacyMixNotice" class="library-filter-hint hidden">已保留此前选择的歌曲范围。<button type="button" class="library-mini-btn" data-action="clearLegacyMix">清除这部分歌曲</button></p><div class="mix-general-sources">` + [
         { key: 'imported', label: '我的导入（含 Bangumi）' },
         { key: 'watched', label: '我的追番歌曲' }
-    ].map(option => `<label class="library-watch-filter mix-source-option"><input type="checkbox" data-mix-source="${option.key}">${option.label}</label>`).join('') + `</div><div class="library-quick-tools"><span class="library-help">季度组合</span><button type="button" class="library-mini-btn" data-action="setMixQuarters" data-value="all">全选季度</button><button type="button" class="library-mini-btn" data-action="setMixQuarters" data-value="none">清空季度</button></div><div class="mix-season-list" aria-label="按年份组合季度">${years.map((year, index) => `<details class="mix-year-group" data-mix-year="${year}" ${index === 0 ? 'open' : ''}><summary>${year} 年 <span class="mix-year-count"></span></summary><div class="source-year-quarters">${seasons.filter(key => key.startsWith(`${year}-`)).map(key => `<label class="library-watch-filter"><input type="checkbox" data-mix-source="season:${key}">${key.slice(5)} 月</label>`).join('')}</div></details>`).join('')}</div>`;
+    ].map(option => `<label class="library-watch-filter mix-source-option"><input type="checkbox" data-mix-source="${option.key}">${option.label}</label>`).join('') + `</div><div class="library-quick-tools"><span class="library-help" id="mixSeasonCount"></span><button type="button" class="library-mini-btn" data-action="setMixQuarters" data-value="all">全选季度</button><button type="button" class="library-mini-btn" data-action="setMixQuarters" data-value="none">清空季度</button></div><div id="mixSeasonPicker" class="quarter-picker"></div>`;
+    initQuarterPicker($('mixSeasonPicker'), filterState.mix.seasons.slice().sort().at(-1)?.slice(0, 4));
     $('sourceChips').addEventListener('click', event => {
         const group = event.target.closest('[data-source-group]')?.dataset.sourceGroup;
         if (!group) return;
@@ -4187,7 +3624,7 @@ let libraryPreviewRecovering = false;
 let libraryPreviewRetryCount = 0;
 let libraryPreviewTimer = null;
 const libraryPreviewFailedSources = new Set();
-const libraryPreviewFailedVideos = { yt: new Set(), bili: new Set() };
+const libraryPreviewFailedVideos = { yt: new Set(), bili: new Set(), itunes: new Set() };
 
 function updateLibraryTrackStatus(song) {
     const status = trackPlaybackStatus(song);
@@ -4207,13 +3644,14 @@ function updateLibraryPreviewUI() {
     const title = libraryPreviewSong?.titleCN || libraryPreviewSong?.title || '歌曲';
     const labels = {
         searching: `正在搜索「${title}」…`, loading: `正在加载「${title}」…`,
-        switching: `当前音源不可播，正在为「${title}」换源…`,
+        switching: `正在为「${title}」换源…`,
         playing: `正在试听「${title}」 · ${sourceLabel(libraryPreviewSource)}`,
         paused: `已暂停「${title}」`, ended: `试听结束 · ${title}`,
         ready: `「${title}」已就绪，点击试听按钮播放`,
         failed: `「${title}」暂时无法播放，可反馈音源问题`
     };
     $('libraryPreviewStatus').textContent = labels[libraryPreviewState] || title;
+    $('rejectPreviewAudio').hidden = !libraryPreviewResult || !['playing', 'ended', 'paused', 'ready'].includes(libraryPreviewState);
     const link = $('libraryPreviewLink');
     link.classList.toggle('hidden', !libraryPreviewVideo);
     if (libraryPreviewVideo) link.href = libraryPreviewVideo;
@@ -4242,6 +3680,7 @@ function stopLibraryPreview() {
     libraryPreviewFailedSources.clear();
     libraryPreviewFailedVideos.yt.clear();
     libraryPreviewFailedVideos.bili.clear();
+    libraryPreviewFailedVideos.itunes.clear();
     libraryPreviewState = 'idle';
     $('libraryPreviewBanner').classList.add('hidden');
     document.querySelectorAll('[data-action="previewSong"]').forEach(button => { button.textContent = '试听'; button.setAttribute('aria-pressed', 'false'); });
@@ -4256,34 +3695,40 @@ async function prepareLibraryPreviewAudio(result, token) {
         ? `https://www.youtube.com/watch?v=${encodeURIComponent(result.ytVideoId)}` : '';
     libraryPreviewState = 'loading';
     updateLibraryPreviewUI();
+    const hasOtherSource = result.alternatives?.some(item => item.source !== result.source);
+    clearTimeout(libraryPreviewTimer);
+    libraryPreviewTimer = setTimeout(() => {
+        if (!libraryPreviewSession.isCurrent(token) || libraryPreviewState !== 'loading') return;
+        if (result.source === 'youtube' && !hasOtherSource) {
+            gameState.youtubeUnavailableUntil = Date.now() + 60000;
+            gameState.youtubeFailureReason = 'YouTube试听连接超时';
+        }
+        recoverLibraryPreviewAudio('试听启动超时');
+    }, hasOtherSource ? 5000 : 12000);
     if (result.source === 'youtube') {
         try { await ensureYouTubeAPI(); }
         catch { if (libraryPreviewSession.isCurrent(token)) await recoverLibraryPreviewAudio('YouTube播放器不可用'); return; }
         if (!libraryPreviewSession.isCurrent(token)) return;
         ytPlayer.loadVideoById({ videoId: result.ytVideoId, startSeconds: 0, endSeconds: 30 });
-        clearTimeout(libraryPreviewTimer);
-        libraryPreviewTimer = setTimeout(() => {
-            if (libraryPreviewSession.isCurrent(token) && libraryPreviewState === 'loading') {
-                gameState.youtubeUnavailableUntil = Date.now() + 60000;
-                gameState.youtubeFailureReason = 'YouTube试听连接超时';
-                recoverLibraryPreviewAudio('YouTube试听连接超时');
-            }
-        }, 12000);
         return;
     }
     const player = $('libraryPreviewAudio');
     player.src = result.url;
     player.volume = playerVolume / 100;
-    try { await player.play(); }
+    try {
+        await player.play();
+        if (libraryPreviewSession.isCurrent(token)) clearTimeout(libraryPreviewTimer);
+    }
     catch (error) {
         if (!libraryPreviewSession.isCurrent(token) || libraryPreviewRecovering) return;
+        clearTimeout(libraryPreviewTimer);
         if (error?.name === 'NotAllowedError') libraryPreviewState = 'ready';
         else if (error?.name !== 'AbortError') return recoverLibraryPreviewAudio('音频无法播放');
         updateLibraryPreviewUI();
     }
 }
 
-async function recoverLibraryPreviewAudio(reason) {
+async function recoverLibraryPreviewAudio(reason, wrongMatch = false) {
     if (!libraryPreviewSong || libraryPreviewRecovering || !libraryPreviewSession.activeKey) return;
     libraryPreviewRecovering = true;
     clearTimeout(libraryPreviewTimer);
@@ -4292,18 +3737,19 @@ async function recoverLibraryPreviewAudio(reason) {
     const failed = libraryPreviewResult;
     if (failed?.source === 'youtube' && failed.ytVideoId) libraryPreviewFailedVideos.yt.add(failed.ytVideoId);
     else if (failed?.source === 'bilibili' && failed.bvid) libraryPreviewFailedVideos.bili.add(failed.bvid);
-    else if (failed?.source) libraryPreviewFailedSources.add(failed.source);
+    else if (failed?.source === 'itunes' && failed.url) libraryPreviewFailedVideos.itunes.add(failed.url);
+    else if (failed?.source && !wrongMatch) libraryPreviewFailedSources.add(failed.source);
     if (failed?.source === 'youtube') ytPlayer?.pauseVideo?.();
     $('libraryPreviewAudio').pause();
     forgetResolvedAudio(song);
-    recordLocalAudioCheck(song, 'failed', failed?.source || audioSourcePref, reason);
+    if (!wrongMatch) recordLocalAudioCheck(song, 'failed', failed?.source || audioSourcePref, reason);
     if (failed?.source === 'bilibili' && failed.bvid) bilibiliAudioCache.delete(failed.bvid);
-    noteSourceFailure(song, failed?.source || audioSourcePref);
+    if (!wrongMatch) noteSourceFailure(song, failed?.source || audioSourcePref);
     updateLibraryTrackStatus(song);
     libraryPreviewState = 'switching';
     updateLibraryPreviewUI();
     let result = null;
-    if (++libraryPreviewRetryCount <= 5) {
+    if (wrongMatch || ++libraryPreviewRetryCount <= 5) {
         try {
             result = await fetchAudioInner(song.title, song.artist, song.anime, `${song.title}|${song.anime}`,
                 libraryPreviewFailedSources, song.type || '', audioSourcePref, libraryPreviewFailedVideos, null, song, failed?.alternatives || []);
@@ -4475,6 +3921,21 @@ function staticAnimeCover(song) {
     return /^https:\/\//i.test(song.coverImage || '') ? song.coverImage
         : SEASONAL_COVERS[song.anilistId] || LEGACY_COVERS[song.anilistId] || '';
 }
+function isHighConfidenceMatch(result, animeName) {
+    if (!result) return false;
+    const cn = result.name_cn || '';
+    const jp = result.name || '';
+    // Exact match
+    if (cn === animeName || jp === animeName) return true;
+    // Result name starts with search AND search is at least 60% of result name length
+    if (cn.startsWith(animeName) && animeName.length >= cn.length * 0.6) return true;
+    if (jp.startsWith(animeName) && animeName.length >= jp.length * 0.6) return true;
+    // Search starts with result name (e.g. "有时俄语会遮不住" for result "不时轻声地...")
+    if (animeName.startsWith(cn) && cn.length >= 2) return true;
+    if (animeName.startsWith(jp) && jp.length >= 2) return true;
+    return false;
+}
+
 async function findLibraryCover(song) {
     const key = animeKey(song);
     if (libraryCoverCache.has(key)) return libraryCoverCache.get(key);
@@ -4646,9 +4107,15 @@ function startSelectedSeason() {
     startMode('anime');
 }
 let feedbackReturnFocus = null;
+let feedbackPlayback = null;
 function openSongFeedback(song) {
     if (!song) { notify('这首歌已不在当前曲库中'); return; }
     feedbackTargetSong = song;
+    const inPreview = !$('v-library').classList.contains('hidden');
+    const activeSong = inPreview ? libraryPreviewSong : gameState.isLocked && gameState.currentSong;
+    feedbackPlayback = activeSong && trackKey(activeSong) === trackKey(song) ? {
+        inPreview, result: inPreview ? libraryPreviewResult : gameState.lastAudioResult
+    } : null;
     feedbackReturnFocus = document.activeElement;
     $('feedbackSongLabel').textContent = `${animeLabel(song)} · ${song.titleCN || song.title}`;
     $('feedbackReason').value = audioChecks.some(entry => entry.key === trackKey(song) && entry.status === 'failed') ? 'unplayable' : 'wrong-match';
@@ -4663,17 +4130,77 @@ function closeSongFeedback() {
     $('feedbackModal').setAttribute('aria-hidden', 'true');
     $('feedbackModal').setAttribute('inert', '');
     feedbackTargetSong = null;
+    feedbackPlayback = null;
     feedbackReturnFocus?.focus();
     feedbackReturnFocus = null;
 }
 function saveSongFeedback() {
     if (!feedbackTargetSong) return;
-    songFeedback = putFeedback(songFeedback, feedbackTargetSong, $('feedbackReason').value, $('feedbackNote').value);
+    const reason = $('feedbackReason').value, note = $('feedbackNote').value;
+    if (reason === 'wrong-match' && feedbackPlayback?.result) {
+        const { inPreview, result } = feedbackPlayback;
+        const activeSong = inPreview ? libraryPreviewSong : gameState.currentSong;
+        if (activeSong && trackKey(activeSong) === trackKey(feedbackTargetSong) &&
+            result === (inPreview ? libraryPreviewResult : gameState.lastAudioResult) &&
+            !isRejectedAudio(activeSong, result) && !(inPreview && libraryPreviewRecovering)) {
+            closeSongFeedback();
+            replaceWrongAudio(inPreview, note);
+            return;
+        }
+    }
+    songFeedback = putFeedback(songFeedback, feedbackTargetSong, reason, note);
     savePersonalList(PERSONAL_KEYS.feedback, songFeedback);
     closeSongFeedback();
     if (!$('v-library').classList.contains('hidden')) renderLibrary();
     notify('反馈已保存在本机，可在「我的曲库」复制或导出');
 }
+async function replaceWrongAudio(inPreview, note = '') {
+    const song = inPreview ? libraryPreviewSong : gameState.currentSong;
+    const failed = inPreview ? libraryPreviewResult : gameState.lastAudioResult;
+    if (!song || !failed || (inPreview ? libraryPreviewRecovering : !gameState.isLocked)) return;
+    const key = rejectionKey(song, failed);
+    if (!key || rejectedAudio.has(key)) return;
+    rejectedAudio.add(key);
+    savePersonalList('rejected_audio_v1', [...rejectedAudio]);
+    songFeedback = putFeedback(songFeedback, song, 'wrong-match', note || sourceLabel(failed.source));
+    savePersonalList(PERSONAL_KEYS.feedback, songFeedback);
+    forgetResolvedAudio(song);
+    if (inPreview) return recoverLibraryPreviewAudio('音源不对', true);
+
+    const generation = ++gameState.fetchGeneration;
+    const button = $('rejectAnswerAudio');
+    button.disabled = true;
+    clearQuizMediaTimeout();
+    stopQuizYT();
+    audio.pause();
+    gameState.isPlaying = false;
+    gameState.lastAudioResult = null;
+    $('visualizer').classList.add('hidden');
+    $('playIcon').innerHTML = '<path d="M8 5v14l11-7z"/>';
+    setQuizMediaState('switching', '正在为本题更换音源…');
+    try {
+        const result = await fetchAudioInner(song.title, song.artist, song.anime, `${song.title}|${song.anime}`,
+            new Set(), song.type, audioSourcePref, { yt: new Set(), bili: new Set() }, null, song, failed.alternatives || []);
+        if (generation !== gameState.fetchGeneration) return;
+        if (!result) {
+            setQuizMediaState('failed', '这首歌暂无其他匹配音源，可继续下一题');
+            return;
+        }
+        if (result.source === 'youtube') await ensureYouTubeAPI();
+        if (generation !== gameState.fetchGeneration) return;
+        gameState.lastAudioResult = result;
+        rememberResolvedAudio(song, result);
+        quizYT.active = result.source === 'youtube';
+        quizYT.videoId = result.ytVideoId || null;
+        if (!quizYT.active) audio.src = result.url;
+        button.disabled = false;
+        setQuizMediaState('ready', `已更换 · ${sourceLabel(result.source)}`);
+        togglePlay();
+    } catch {
+        if (generation === gameState.fetchGeneration) setQuizMediaState('failed', '备用音源暂不可用，可继续下一题');
+    }
+}
+
 async function copySongFeedback() {
     if (!songFeedback.length) return;
     const text = songFeedback.map(entry => `${entry.anime} · ${entry.title} (${entry.type})｜${entry.reason}｜${entry.note || '无补充'}`).join('\n');
@@ -4725,7 +4252,6 @@ function initAudioSourceFilter() {
             }
             bilibiliCache.clear();
             bilibiliAudioCache.clear();
-            audioCache.clear();
             resolvedAudioCache.clear();
             gameState.audioPrefetch?.cancel(true);
             stopLibraryPreview();
@@ -4758,7 +4284,6 @@ function initAudioSourceFilter() {
             container.querySelectorAll('.settings-chip').forEach(c => c.classList.remove('active'));
             btn.classList.add('active');
             saveAudioSourcePref(opt.value);
-            audioCache.clear();
             stopLibraryPreview();
             if (proxyGroup) {
                 proxyGroup.style.display = opt.value === 'itunes-youtube' ? 'none' : '';
@@ -4893,14 +4418,6 @@ document.addEventListener('click', (e) => {
         return;
     }
 
-    const removeFavBtn = e.target.closest('[data-remove-fav]');
-    if (removeFavBtn) {
-        e.stopPropagation();
-        const index = parseInt(removeFavBtn.dataset.removeFav);
-        if (!isNaN(index)) removeFavorite(index);
-        return;
-    }
-
     const actionEl = e.target.closest('[data-action]');
     if (!actionEl) return;
     const action = actionEl.dataset.action;
@@ -4972,6 +4489,8 @@ document.addEventListener('click', (e) => {
             break;
         case 'reportSong': openSongFeedback(findCatalogSong(actionEl.dataset.songKey)); break;
         case 'previewSong': playLibraryPreview(findCatalogSong(actionEl.dataset.songKey)); break;
+        case 'replacePreviewAudio': replaceWrongAudio(true); break;
+        case 'replaceAnswerAudio': replaceWrongAudio(false); break;
         case 'reportCurrentSong': openSongFeedback(gameState.currentSong); break;
         case 'closeFeedback': closeSongFeedback(); break;
         case 'saveFeedback': saveSongFeedback(); break;
@@ -5026,21 +4545,10 @@ document.addEventListener('click', (e) => {
         case 'nextQuestion': nextQuestion(); break;
         case 'prevQuestion': prevQuestion(); break;
         case 'toggleFullPlay': toggleFullPlay(); break;
-        case 'toggleFavorite': toggleFavorite(); break;
-        case 'playFavSong': playFavSong(parseInt(value)); break;
-        case 'clearFavorites': clearFavorites(); break;
-        case 'playAllFavs': playAllFavs(); break;
-        case 'shufflePlayFavs': shufflePlayFavs(); break;
-        case 'sequentialPlayFavs': sequentialPlayFavs(); break;
-        case 'hideMusicPlayer': hideMusicPlayer(); break;
-        case 'toggleMusicPlay': toggleMusicPlay(); break;
-        case 'toggleMusicFav': toggleMusicFav(); break;
-        case 'playPrevSong': playPrevSong(); break;
-        case 'playNextSong': playNextSong(); break;
         case 'importBangumi': {
             const input = $('bangumiIndexInput');
-            const id = input ? input.value.trim() : '';
-            if (!id || !/^\d+$/.test(id)) { notify('喵~ 请输入有效的目录号哦'); return; }
+            const id = parseIndexId(input?.value);
+            if (!id) { $('importStatus').textContent = '请输入目录号或 Bangumi 目录链接。'; return; }
             const importBtn = e.target.closest('[data-action="importBangumi"]');
             if (importBtn) { importBtn.disabled = true; importBtn.textContent = '导入中...'; }
             if (input) input.disabled = true;
@@ -5226,6 +4734,7 @@ $('libraryOnlyWatched').addEventListener('change', () => {
 const libraryPreviewAudio = $('libraryPreviewAudio');
 libraryPreviewAudio.addEventListener('playing', () => {
     if (!libraryPreviewSession.activeKey || !libraryPreviewSong || !libraryPreviewUrl) return;
+    clearTimeout(libraryPreviewTimer);
     libraryPreviewState = 'playing';
     recordLocalAudioCheck(libraryPreviewSong, 'played', libraryPreviewSource);
     noteSourceSuccess(libraryPreviewSong, libraryPreviewSource);
@@ -5280,30 +4789,4 @@ document.addEventListener('click', (e) => {
     if (!e.target.closest('.fp-vol-wrap')) {
         $('fpVolSlider')?.classList.remove('open');
     }
-    if (!e.target.closest('.music-vol-wrap')) {
-        $('musicVolSlider')?.classList.remove('open');
-    }
 });
-
-// Music modal volume control
-$('musicVolBtn')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    $('musicVolSlider')?.classList.toggle('open');
-});
-$('musicVolRange')?.addEventListener('input', (e) => {
-    setPlayerVolume(e.target.value);
-});
-
-// Music modal progress bar click-to-seek
-document.addEventListener('click', (e) => {
-    const bar = e.target.closest('#musicProgress');
-    if (!bar || !ytPlayer || !ytPlayer.getDuration) return;
-    const rect = bar.getBoundingClientRect();
-    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    ytPlayer.seekTo(pct * ytPlayer.getDuration(), true);
-    $('musicProgressFill').style.width = (pct * 100) + '%';
-    $('musicProgressDot').style.left = (pct * 100) + '%';
-});
-
-// Render favorites on load
-renderFavorites();

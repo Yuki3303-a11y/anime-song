@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://itunes.apple.com" crossorigin>
     <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
     <link rel="dns-prefetch" href="https://api.bgm.tv">
-    <link rel="stylesheet" href="style.css?v=76">
+    <link rel="stylesheet" href="style.css?v=85">
 </head>
 <body>
     <a class="skip-link" href="#mainContent">跳到主要内容</a>
@@ -53,9 +53,9 @@
                         <button id="bangumiClose" class="card-modal-close" type="button" aria-label="关闭自定义曲库"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                     </div>
                     <div class="bangumi-card-body">
-                        <label class="bangumi-list-label" for="bangumiIndexInput">Bangumi 目录号</label>
+                        <label class="bangumi-list-label" for="bangumiIndexInput">Bangumi 目录号或链接</label>
                         <div class="bangumi-import-row">
-                            <input type="text" id="bangumiIndexInput" name="bangumi-index" inputmode="numeric" placeholder="例如 75323…" autocomplete="off" spellcheck="false">
+                            <input type="text" id="bangumiIndexInput" name="bangumi-index" placeholder="目录号或 bgm.tv 目录链接" autocomplete="off" spellcheck="false">
                             <button class="bangumi-import-btn" type="button" data-action="importBangumi">导入</button>
                         </div>
                         <div id="importStatus" class="bangumi-status" role="status" aria-live="polite"></div>
@@ -101,11 +101,13 @@
                         </div>
                         <div class="home-presets">
                             <div class="home-preset-heading"><h2>挑战范围</h2><span id="homePresetSummary" role="status" aria-live="polite"></span></div>
-                            <div id="homePresetOptions" class="home-preset-options" role="group" aria-label="选择热度范围">
+                            <div id="homePresetOptions" class="home-preset-options" role="group" aria-label="选择挑战范围">
                                 <button type="button" data-action="applyPreset" data-value="beginner" aria-pressed="false"><span>入门精选</span><small>热门 OP</small></button>
                                 <button type="button" data-action="applyPreset" data-value="regular" aria-pressed="false"><span>进阶挑战</span><small>热门 OP · ED</small></button>
                                 <button type="button" data-action="applyPreset" data-value="expert" aria-pressed="false"><span>动漫高手</span><small>人气番全主题</small></button>
+                                <button type="button" data-action="applyPreset" data-value="all" aria-pressed="false"><span>全部歌曲</span></button>
                             </div>
+                            <p class="home-preset-rules">前三档按 Bangumi 番剧热度选曲，从入门到高手，曲目逐档增加。</p>
                         </div>
                         <div class="home-game-controls">
                             <div id="homeModeOptions" class="home-mode-options" role="group" aria-label="选择玩法">
@@ -145,32 +147,6 @@
                         </button>
                     </div>
 
-                    <details id="favSection" class="fav-section" style="display:none;">
-                        <summary class="fav-header">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="vertical-align:-2px;"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                            我的收藏
-                            <span class="fav-count" id="favCount">0</span>
-                        </summary>
-                        <div class="fav-controls">
-                            <button class="fav-clear-btn" data-action="clearFavorites" title="清空收藏" aria-label="清空收藏">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                            </button>
-                            <button class="fav-ctrl-btn" data-action="playAllFavs">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                                全部播放
-                            </button>
-                            <button class="fav-ctrl-btn" data-action="shufflePlayFavs">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
-                                随机播放
-                            </button>
-                            <button class="fav-ctrl-btn" data-action="sequentialPlayFavs">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                                顺序播放
-                            </button>
-                        </div>
-                        <div id="favList" class="fav-list"></div>
-                    </details>
-
                 </div>
 
                 <!-- Personal single-player library -->
@@ -181,15 +157,17 @@
                         <p>浏览季度曲库，记录追番偏好</p>
                     </div>
                     <details class="library-tools-menu" id="librarySourceEditor">
-                        <summary>更换出题曲库</summary>
-                        <p class="library-summary" id="librarySourceStatus" role="status"></p>
+                        <summary>
+                            <strong>更换出题曲库</strong>
+                            <span id="librarySourceStatus" role="status"></span>
+                        </summary>
                         <div id="librarySourceHost">
                             <div id="sourceControls">
                                 <div class="settings-chips settings-chips-wrap" id="sourceChips" aria-label="曲库大类"></div>
                                 <div id="officialSourceGroup" class="source-subgroup hidden">
                                     <div class="settings-label">官方曲库范围</div>
                                     <div class="settings-chips settings-chips-wrap" id="officialSourceChips"></div>
-                                    <div class="settings-chips settings-chips-wrap source-season-chips hidden" id="seasonSourceChips"></div>
+                                    <div class="quarter-picker hidden" id="seasonSourceChips"></div>
                                 </div>
                                 <div id="mixSourceGroup" class="source-subgroup mix-source-group hidden" aria-label="自由组合来源"></div>
                             </div>
@@ -217,11 +195,12 @@
                     </details>
                     <div id="libraryPreviewBanner" class="library-preview-banner hidden" role="status" aria-live="polite">
                         <span id="libraryPreviewStatus">选择歌曲试听</span>
+                        <button type="button" hidden id="rejectPreviewAudio" class="library-mini-btn" data-action="replacePreviewAudio">音源不对，换一个</button>
                         <a id="libraryPreviewLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden">打开视频试听</a>
                         <label>音量 <input id="libraryVolRange" type="range" min="0" max="100" value="50" aria-label="曲库试听音量"></label>
                     </div>
                     <section id="libraryCurrentPanel" class="library-panel" role="tabpanel">
-                        <p class="library-help">这里按番剧展示当前可能出题的歌曲。可试听、收藏单曲，也可在上方更换出题曲库。</p>
+                        <p class="library-help">这里展示当前可能出题的歌曲，可按番剧浏览和试听。</p>
                         <div class="library-quick-tools">
                             <input id="libraryCurrentSearch" class="settings-input" type="search" autocomplete="off" aria-label="搜索当前曲库" placeholder="搜索当前曲库的番剧、歌名或歌手…">
                             <button type="button" class="library-mini-btn" data-action="libraryTab" data-value="all">浏览曲库</button>
@@ -409,6 +388,7 @@
                                 <div id="songArtist" class="song-artist">-</div>
                             </div>
                             <button id="reviewDetailBtn" class="review-detail-btn" data-action="showAnimeDetail" style="display:none;">番剧详情</button>
+                            <button type="button" id="rejectAnswerAudio" class="review-detail-btn" data-action="replaceAnswerAudio">音源不对，换一个</button>
                             <button class="review-detail-btn song-feedback-btn" data-action="reportCurrentSong" aria-label="反馈这首歌曲的问题">反馈</button>
                         </div>
                     </div>
@@ -447,7 +427,7 @@
                 </select>
                 <label for="feedbackNote">补充说明（可选）</label>
                 <textarea id="feedbackNote" class="settings-input" rows="3" maxlength="400" placeholder="例如：播放的是翻唱版本…"></textarea>
-                <p class="library-help">保存后可在“我的曲库 → 音源反馈”复制或导出。</p>
+                <p class="library-help">反馈保存在本机。反馈正在试听的版本匹配错误时，会尝试换一个音源。</p>
                 <button type="button" class="btn btn-primary" data-action="saveFeedback">保存到本机</button>
             </div>
         </div>
@@ -494,7 +474,7 @@
                 <div class="settings-count" id="filterCount"></div>
                 <div class="settings-group personal-backup-section">
                     <div class="settings-label">个人数据备份</div>
-                    <p class="library-filter-hint">备份导入歌曲、收藏、追番、曲库组合、成绩与设置。换浏览器或网址时可恢复。</p>
+                    <p class="library-filter-hint">备份导入歌曲、追番、曲库组合、成绩与设置。换浏览器或网址时可恢复。</p>
                     <div class="personal-backup-buttons">
                         <button type="button" class="settings-chip" data-action="exportPersonalData">导出完整备份</button>
                         <button type="button" class="settings-chip" data-action="choosePersonalBackup">选择备份恢复</button>
@@ -549,9 +529,6 @@
                             <a id="fpYtLink" class="fp-yt-link" href="#" target="_blank" rel="noopener" style="display:none;font-size:12px;color:var(--pink);text-decoration:none;margin-top:2px;">在 YouTube 打开 →</a>
                         </div>
                         <div class="fp-actions">
-                            <button class="fp-btn fp-heart" id="fpHeartBtn" data-action="toggleFavorite" aria-label="收藏">
-                                <svg id="fpHeartIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                            </button>
                             <div class="fp-vol-wrap">
                                 <button class="fp-btn fp-vol-btn" id="fpVolBtn" aria-label="音量">
                                     <svg id="fpVolIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
@@ -582,67 +559,10 @@
         </div>
     </div>
 
-    <!-- Music Player Modal -->
-    <div id="musicModal" class="music-modal">
-        <div class="music-overlay" data-action="hideMusicPlayer"></div>
-        <div class="music-card">
-            <button class="music-close" data-action="hideMusicPlayer" aria-label="关闭">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-            <div class="music-cover-wrap">
-                <img id="musicCover" class="music-cover" src="" alt="" style="display:none;" onerror="this.style.display='none';document.getElementById('musicCoverFallback').style.display=''">
-                <div class="music-cover-fallback" id="musicCoverFallback">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-                </div>
-                <span class="music-type-badge" id="musicTypeBadge"></span>
-            </div>
-            <div class="music-title" id="musicTitle">-</div>
-            <div class="music-anime" id="musicAnime">-</div>
-            <div class="music-source" id="musicSource">via YouTube</div>
-            <div class="music-controls">
-                <button class="music-ctrl-btn" data-action="playPrevSong" aria-label="上一首">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 20L9 12l10-8v16z"/><rect x="5" y="4" width="2" height="16"/></svg>
-                </button>
-                <button class="music-play-btn" id="musicPlayBtn" data-action="toggleMusicPlay" aria-label="播放">
-                    <svg id="musicPlayIcon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                </button>
-                <button class="music-ctrl-btn" data-action="playNextSong" aria-label="下一首">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M5 4l10 8-10 8V4z"/><rect x="17" y="4" width="2" height="16"/></svg>
-                </button>
-            </div>
-            <div class="music-actions">
-                <button class="music-heart-btn" id="musicHeartBtn" data-action="toggleMusicFav" aria-label="收藏">
-                    <svg id="musicHeartIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                </button>
-                <div class="music-vol-wrap">
-                    <button class="music-vol-btn" id="musicVolBtn" aria-label="音量">
-                        <svg id="musicVolIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-                    </button>
-                    <div class="music-vol-slider" id="musicVolSlider">
-                        <input type="range" min="0" max="100" value="80" id="musicVolRange" orient="vertical" aria-label="歌单音量">
-                    </div>
-                </div>
-                <a id="musicBangumiLink" class="music-bangumi-link" href="#" target="_blank" rel="noopener" style="display:none;" title="查看番剧详情">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                </a>
-            </div>
-            <div class="music-bar-wrap">
-                <div class="music-progress" id="musicProgress">
-                    <div class="music-progress-fill" id="musicProgressFill"></div>
-                    <div class="music-progress-dot" id="musicProgressDot"></div>
-                </div>
-                <div class="music-time">
-                    <span id="musicCurrent">0:00</span>
-                    <span id="musicDuration">0:00</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- Notification -->
     <div id="notif" class="notif" role="status" aria-live="polite"></div>
 
     <div id="ytPlayerContainer" style="position:fixed;top:0;left:0;width:360px;height:200px;transform:scale(0.001);transform-origin:top left;pointer-events:none;"><div id="ytPlayerEl"></div></div>
-    <script type="module" src="app.js?v=76"></script>
+    <script type="module" src="app.js?v=85"></script>
 </body>
 </html>

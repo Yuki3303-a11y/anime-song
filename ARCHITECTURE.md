@@ -13,11 +13,10 @@
 7. [MemCache 缓存系统](#7-memcache-缓存系统)
 8. [番剧封面获取](#8-番剧封面获取)
 9. [Bangumi 目录导入](#9-bangumi-目录导入)
-10. [收藏与歌单系统](#10-收藏与歌单系统)
-11. [筛选系统](#11-筛选系统)
-12. [排行榜](#12-排行榜)
-13. [键盘快捷键](#13-键盘快捷键)
-14. [音频源切换](#14-音频源切换)
+10. [筛选系统](#10-筛选系统)
+11. [排行榜](#11-排行榜)
+12. [键盘快捷键](#12-键盘快捷键)
+13. [音频源切换](#13-音频源切换)
 
 ---
 
@@ -185,7 +184,7 @@ Vercel 函数作为中间人，设置正确的 `Referer` 和 `User-Agent` 头，
 2. **答对**：得分 = 基础分 × 连击加成 × `hintMult`（combo >= 3 时 bonus = combo * 10），绿色闪光 + 涟漪动画
 3. **答错**：连击归零，红色闪光
 4. 锁定所有选项与提示按钮，标记正确/错误
-5. 自动弹出歌曲详情卡片（含完整歌曲播放、封面、收藏按钮）
+5. 自动弹出歌曲详情卡片（含完整歌曲播放与封面）
 6. 记录到 `gameState.answerHistory`（含 guessType / correctValue，回顾模式按题型渲染）
 
 ### 4.3 连击系统
@@ -327,7 +326,7 @@ query ($search: String) {
 
 - 返回封面 URL 和罗马音标题
 - 缓存在 `animeDetailCache`（永不过期）
-- 用于游戏详情卡片和收藏列表显示
+- 用于游戏详情卡片显示
 - 4 秒超时，失败时静默降级（不显示封面）
 
 ---
@@ -338,22 +337,13 @@ query ($search: String) {
 
 ### 数据获取
 
-1. 用户输入目录号（如 75323）
-2. 先检查本地 `index_{id}.json` 文件（预置的 108 部动漫索引，同源无 CORS 问题）
-3. 没有则通过 CORS 代理（`cors-anywhere.fly.dev`）调 Bangumi v0 API：
-   ```
-   GET https://api.bgm.tv/v0/indices/{id}/subjects?limit=100&offset=0
-   ```
-4. 分页获取，每页 100 条
+1. 用户输入公开目录号或目录链接。75323 优先读取同源快照 `index_75323.json`。
+2. 其他目录及快照读取失败时，浏览器直接请求 `https://api.bgm.tv/v0/indices/{id}/subjects?type=2&limit=50&offset=0`，按实际返回条目数翻页。分页中途失败时提示重试。
 
 ### 歌曲搜索
 
-对每部动漫（`type === 2`，仅动漫）：
-
-1. 调 AniList GraphQL 获取罗马音标题
-2. 用罗马音标题搜 iTunes
-3. 最多导入 5 首歌
-4. 通过 `addCustomSong()` 写入 localStorage（`custom_songs_v1`）
+1. 按 Bangumi 作品 ID 复用站内 OP/ED。未命中时使用 AniList 补充罗马音，以日文名和罗马音查询 iTunes，最多采用 5 首搜索结果。
+2. 按曲目去重，把新增歌曲写入本机 `custom_songs_v1` 并更新曲库界面。
 
 ### 进度反馈
 
@@ -361,27 +351,7 @@ query ($search: String) {
 
 ---
 
-## 10. 收藏与歌单系统
-
-### 收藏 `toggleFavorite()`
-
-- 将当前歌曲存入 `favorites` 数组（localStorage `aq_fav`）
-- 保存完整信息：title、anime、artist、type、source、bilibiliUrl
-- B站源的歌保存 bvid，下次播放时直接用 `<audio>` 播放完整歌曲
-- 去重：同一首歌（title + anime）不重复收藏
-
-### 歌单播放 `playFavSongAtIndex()`
-
-从收藏列表选一首，判断 source：
-
-- `bilibili` → 调 `playBilibili()` 直接播放完整歌曲（用保存的 bvid）
-- 其他 → 调 iTunes/YouTube 搜索完整版
-- 弹出音乐播放器浮动条，支持上/下一首、暂停
-- 旧收藏（无 source 字段）自动尝试 B站搜索补充
-
----
-
-## 11. 筛选系统
+## 10. 筛选系统
 
 `getFilteredSongs()` 从 `SONGS` + `SEASONAL_POOLS` + `customSongs` 合并后过滤。单人模式从过滤后的结果抽题，干扰选项使用同一抽题范围；多人 PK 始终从 `SONGS` 的原有题目索引抽题。
 
@@ -394,7 +364,7 @@ query ($search: String) {
 
 ---
 
-## 12. 排行榜
+## 11. 排行榜
 
 `renderLeaderboard()` 从 localStorage（`aq_rec`）读取游戏记录：
 
@@ -417,7 +387,7 @@ query ($search: String) {
 
 ---
 
-## 13. 键盘快捷键
+## 12. 键盘快捷键
 
 全局 `keydown` 监听，所有快捷键在焦点位于 `INPUT`/`TEXTAREA` 时自动跳过：
 
@@ -430,7 +400,7 @@ query ($search: String) {
 
 ---
 
-## 14. 音频源切换
+## 13. 音频源切换
 
 三种模式，存储在 localStorage（`audio_source_pref_v1`）：
 
@@ -483,6 +453,6 @@ fetchAudio() 被调用时：
 │  AniList GraphQL ──→ 封面图                           │
 │  Bangumi API ──→ 目录导入                             │
 │  Firebase ──→ PK 实时同步                             │
-│  localStorage ──→ 缓存/收藏/排行榜/设置               │
+│  localStorage ──→ 缓存/追番/排行榜/设置               │
 └─────────────────────────────────────────────────────┘
 ```

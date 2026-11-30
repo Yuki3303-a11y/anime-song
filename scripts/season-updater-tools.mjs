@@ -11,6 +11,22 @@ export function currentLocalSeason(date = new Date()) {
   return { year, season, key: `${year}-${QUARTERS[season]}` };
 }
 
+// Keep actual Bangumi positions: an unverified show leaves a hole at its original rank.
+export function freezeSeasonRanks(candidate) {
+  if (candidate.rankSource !== 'Bangumi heat (TV)') throw new Error('季度预设需要 Bangumi TV 热度榜。');
+  const positions = Array(15).fill(null);
+  const ranks = new Set(), ids = new Set();
+  for (const { rank, bangumiId, anilistId } of candidate.selected) {
+    if (!Number.isInteger(rank) || rank < 1 || rank > DEFAULT_SEASON_ANIME || ranks.has(rank) ||
+        !Number.isSafeInteger(bangumiId) || bangumiId <= 0 || ids.has(bangumiId) ||
+        !Number.isSafeInteger(anilistId) || anilistId <= 0) throw new Error('热度名次或作品 ID 无效、重复。');
+    ranks.add(rank);
+    ids.add(bangumiId);
+    if (rank <= positions.length) positions[rank - 1] = [bangumiId, anilistId];
+  }
+  return positions;
+}
+
 export function prepareSeasonForPublish(candidate, seasonKey, chineseNamesById, audioChecks) {
   if (!/^\d{4}-(01|04|07|10)$/.test(seasonKey)) throw new Error(`Invalid season key: ${seasonKey}`);
   if (candidate?.season !== seasonKey) throw new Error(`Candidate season does not match ${seasonKey}`);
@@ -65,18 +81,22 @@ export function prepareSeasonForPublish(candidate, seasonKey, chineseNamesById, 
       const songNameKey = `${entry.title.toLocaleLowerCase()}|${entry.anime.toLocaleLowerCase()}|${entry.artist.toLocaleLowerCase()}`;
       if (songNames.has(songNameKey)) throw new Error(`Duplicate song entry: ${entry.title} — ${entry.anime}`);
       songNames.add(songNameKey);
+      if (show.bangumiId) entry.bangumiId = show.bangumiId;
       if (song.animeNative) entry.animeNative = song.animeNative;
       if (Number.isInteger(song.themeSequence)) entry.themeSequence = song.themeSequence;
       if (Array.isArray(song.artistAliases)) entry.artistAliases = song.artistAliases.filter(alias => typeof alias === 'string' && alias.trim());
       if (song.youtubeVideoId && /^[A-Za-z0-9_-]{11}$/.test(song.youtubeVideoId)) entry.youtubeVideoId = song.youtubeVideoId;
-      if (audio.source === 'youtube' && /^[A-Za-z0-9_-]{11}$/.test(audio.videoId || ''))
+      if (audio.source === 'youtube' && /^[A-Za-z0-9_-]{11}$/.test(audio.videoId || '')) {
         entry.youtubeVideoId = audio.videoId;
-      if (audio.source === 'bilibili' && /^BV\w{10}$/.test(audio.bvid || ''))
+      } else if (audio.source === 'bilibili' && /^BV\w{10}$/.test(audio.bvid || '')) {
         entry.bilibiliVideoId = audio.bvid;
-      if (audio.source === 'itunes' && audio.url) {
+      } else if (audio.source === 'itunes' && URL.canParse(audio.url)) {
         const url = new URL(audio.url);
-        if (url.protocol === 'https:' && url.hostname.endsWith('.itunes.apple.com') &&
-            !url.username && !url.password && !url.port) entry.itunesPreviewUrl = url.href;
+        if (url.protocol !== 'https:' || !url.hostname.endsWith('.itunes.apple.com') ||
+            url.username || url.password || url.port) throw new Error(`${song.title} 的 iTunes 试听地址无效。`);
+        entry.itunesPreviewUrl = url.href;
+      } else {
+        throw new Error(`${song.title} 缺少对应的已核实音源地址或视频 ID。`);
       }
       songs.push(entry);
     }

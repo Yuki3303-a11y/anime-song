@@ -1,3 +1,4 @@
+import { animeAnswerKeyFor } from '../quiz-answers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -130,6 +131,7 @@ test('a small source pool can still offer three other anime answers', () => {
   const question = { title: 'Q', anime: 'Question' };
   const others = ['A', 'B', 'C'].map(anime => ({ title: anime, anime }));
   const context = {
+    animeAnswerKeyFor,
     SONGS: [], ANIME_QUESTION_CONTEXT: {}, gameState: { mode: 'single', activePool: [question], optionPool: [question, ...others] },
     shuffle: values => values, animeLabel: song => song.anime,
   };
@@ -147,6 +149,7 @@ test('watched-only season questions keep answer choices in that season', () => {
     return elements.get(id);
   };
   const context = {
+    animeAnswerKeyFor,
     gameState: { questionCount: 10 }, filterState: { source: 'season:2026-07', types: new Set(), watchedOnly: true },
     QUARTER_CATALOG: { '2026-07': season }, $: element,
     getFilteredSongs: () => [season[0]], getAllSongs: () => [...season, { title: 'Outside', anime: 'Other', artist: 'Other' }],
@@ -160,7 +163,7 @@ test('watched-only season questions keep answer choices in that season', () => {
 });
 
 test('wrong answers retain the answer review without accumulating a mistake book', () => {
-  const start = app.indexOf('function markAnswerOption(button, correctValue, selected) {');
+  const start = app.indexOf('function matchesQuizAnswer(');
   const end = app.indexOf('function showSongInfo(', start);
   const song = { title: 'Q', anime: 'Correct', artist: 'Singer' };
   const makeContext = mode => {
@@ -171,7 +174,7 @@ test('wrong answers retain the answer review without accumulating a mistake book
     };
     const element = { classList: { add() {}, remove() {} }, innerHTML: '', style: {} };
     const context = {
-      gameState: state, $: () => element, audio: { pause() {} }, stopQuizYT() {},
+      animeAnswerKeyFor, SONGS: [song], gameState: state, $: () => element, audio: { pause() {} }, stopQuizYT() {},
       beep() {}, flashScreen() {}, showSongInfo() {}, animateScore() {},
       updateNavButtons() {}, getGuessValue: s => s.anime,
       document: { querySelectorAll: selector => selector === '.opt-btn' ? [{ textContent: 'Correct', dataset: {}, classList: { add() {} }, setAttribute() {} }] : [] },

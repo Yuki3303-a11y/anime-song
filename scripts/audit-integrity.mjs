@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildQuarterCatalog } from '../library-navigation.mjs';
+import { normalizeImportedSong } from '../personal-backup.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-'));
@@ -64,6 +65,11 @@ for (const [season, songs] of Object.entries(catalog)) for (const song of songs)
   if (catalogTracks.has(key)) issues.push(`Visible catalog duplicate: ${key}`);
   catalogTracks.add(key);
   if (song.season !== season) issues.push(`Visible catalog quarter mismatch: ${key}`);
+  const normalized = normalizeImportedSong(song);
+  for (const field of ['itunesPreviewUrl', 'youtubeVideoId', 'bilibiliVideoId']) {
+    if (song[field] !== undefined && song[field] !== normalized?.[field])
+      issues.push(`Invalid ${field} for ${song.anime} / ${song.title}`);
+  }
 }
 console.log(`\nVisible catalog: ${Object.keys(catalog).length} quarters / ${catalogTracks.size} tracks`);
 

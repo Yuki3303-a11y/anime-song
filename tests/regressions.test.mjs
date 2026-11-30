@@ -1,3 +1,4 @@
+import { animeAnswerKeyFor } from '../quiz-answers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -56,7 +57,7 @@ test('preferred Bilibili source cannot return an iTunes cache entry', () => {
     audioCache: { get: () => ({ url: 'https://example.test/preview', source: 'itunes' }), delete() {} },
     audioSourcePref: 'bilibili-only',
     normalizeAudioEntry: x => x,
-    audioResultKey: (...parts) => parts.join('|'), resolvedAudioCache: new Map(),
+    isRejectedAudio: () => false, audioResultKey: (...parts) => parts.join('|'), resolvedAudioCache: new Map(),
     fetchAudioInFlight: new Map(),
     gameState: { currentSong: null },
     fetchAudioInner: async () => ({ url: 'https://example.test/bili', source: 'bilibili' }),
@@ -73,7 +74,7 @@ test('library preview shares the exact Bilibili-only question search', async () 
   const context = {
     audioCache: { get: () => null, delete() {} }, audioSourcePref: 'bilibili-only',
     normalizeAudioEntry: x => x, fetchAudioInFlight: new Map(),
-    audioResultKey: (...parts) => parts.join('|'), resolvedAudioCache: new Map(),
+    isRejectedAudio: () => false, audioResultKey: (...parts) => parts.join('|'), resolvedAudioCache: new Map(),
     gameState: { currentSong: { type: 'OP' } },
     fetchAudioInner: async (...args) => { calls.push(args[6]); return { url: 'ok' }; },
   };
@@ -371,7 +372,7 @@ test('an older review audio request cannot replace the current review song', asy
 });
 
 test('answer shows inline result and navigation without waiting for detail popup', () => {
-  const start = appSource.indexOf('function markAnswerOption(button, correctValue, selected) {');
+  const start = appSource.indexOf('function matchesQuizAnswer(');
   const end = appSource.indexOf('function showSongInfo(', start);
   const fn = appSource.slice(start, end);
   const firstSong = { anime: 'A', title: 'first', artist: 'one' };
@@ -391,7 +392,7 @@ test('answer shows inline result and navigation without waiting for detail popup
   const correct = option('A');
   const picked = option('B');
   const context = {
-    gameState, $, audio: { pause() {} }, stopQuizYT() {}, beep() {}, flashScreen() {},
+    animeAnswerKeyFor, gameState, $, audio: { pause() {} }, stopQuizYT() {}, beep() {}, flashScreen() {},
     showSongInfo() { resultCount++; }, animateScore() {}, updateNavButtons() { navUpdates++; },
     getGuessValue: song => song.anime,
     document: { querySelectorAll: selector => selector === '.opt-btn' ? [correct, picked] : [] },
@@ -523,7 +524,7 @@ test('replaying the question after opening full audio restores the quiz clip', (
     $, audio, audioContext: null, playLock: false, quizYT: { active: false },
     gameState: { isPlaying: false, lastAudioResult: { url: 'quiz-clip', source: 'bilibili' } },
     stopFullPlayer() { stoppedFull++; $('fullPlayer').style.display = 'none'; },
-    stopMusicPlayer() {}, setQuizMediaState() {}, sourceLabel: source => source,
+    setQuizMediaState() {}, sourceLabel: source => source,
     recoverQuestionAudio() {}, setTimeout: () => 1, clearTimeout() {},
   };
   vm.createContext(context);
@@ -573,25 +574,6 @@ test('saved localhost proxy URLs still reach the loopback-only listener', () => 
   assert.equal(context.normalizeLocalProxyUrl('https://anime-song-gamma.vercel.app'), 'https://anime-song-gamma.vercel.app');
 });
 
-test('closing the Bilibili music player releases shared audio', () => {
-  const start = appSource.indexOf('function hideMusicPlayer() {');
-  const end = appSource.indexOf('function stopMusicPlayer() {', start);
-  const fn = appSource.slice(start, end);
-  let paused = false;
-  const context = {
-    musicUseAudio: true,
-    audio: { pause() { paused = true; } },
-    $: () => ({ classList: { remove() {} }, innerHTML: '' }),
-    ytPlayer: null, playlist: {},
-    stopMusicProgress() {}, renderFavorites() {},
-  };
-  vm.createContext(context);
-  vm.runInContext(fn, context);
-  context.hideMusicPlayer();
-  assert.equal(paused, true);
-  assert.equal(context.musicUseAudio, false);
-});
-
 test('Bilibili matching normalizes Unicode punctuation and accepts Chinese song aliases', () => {
   const start = appSource.indexOf('function normalizeBiliText(');
   const end = appSource.indexOf('async function searchBilibili(', start);
@@ -617,7 +599,7 @@ test('each Bilibili search strategy receives a fresh timeout controller', () => 
 
 test('Bilibili proxy URL carries the backup CDN URL', () => {
   const start = appSource.indexOf('function buildBiliProxyUrl(');
-  const end = appSource.indexOf('async function fetchBilibiliAudio(', start);
+  const end = appSource.indexOf('// In-flight dedup', start);
   assert.ok(start >= 0 && end > start);
   const context = { window: { BILI_WORKER_URL: 'http://127.0.0.1:8765' } };
   vm.createContext(context);
@@ -630,58 +612,6 @@ test('Bilibili proxy URL carries the backup CDN URL', () => {
   assert.equal(new URL(value).searchParams.get('backup'), 'https://backup.bilivideo.com/audio');
 });
 
-test('Bilibili audio resolution tries the next matched video when the first has no stream', async () => {
-  const start = appSource.indexOf('async function fetchBilibiliAudio(');
-  const end = appSource.indexOf('// In-flight dedup:', start);
-  assert.ok(start >= 0 && end > start);
-  const attempted = [];
-  const context = {
-    gameState: { currentSong: { titleCN: '中文歌名', animeCN: '中文番名' } },
-    searchBilibili: async () => ({
-      bvid: 'bad', title: 'first',
-      _alternates: [{ bvid: 'good', title: 'second' }],
-    }),
-    getBilibiliAudioUrl: async bvid => {
-      attempted.push(bvid);
-      return bvid === 'good' ? { url: 'https://cdn/audio', backupUrl: '', duration: 90 } : null;
-    },
-    buildBiliProxyUrl: url => url,
-    audioCache: { set() {} },
-    biliProxyState: { down: true, reason: 'no-stream' },
-  };
-  vm.createContext(context);
-  const result = await vm.runInContext(`${appSource.slice(start, end)}\nfetchBilibiliAudio('song','artist','anime','OP','key')`, context);
-  assert.deepEqual(attempted, ['bad', 'good']);
-  assert.equal(result.bvid, 'good');
-});
-
-test('Bilibili recovery excludes a video whose stream failed during playback', async () => {
-  const start = appSource.indexOf('async function fetchBilibiliAudio(');
-  const end = appSource.indexOf('// In-flight dedup:', start);
-  const attempted = [];
-  const context = {
-    gameState: { currentSong: {} },
-    searchBilibili: async () => ({
-      bvid: 'broken', title: 'first',
-      _alternates: [{ bvid: 'working', title: 'second' }],
-    }),
-    getBilibiliAudioUrl: async bvid => {
-      attempted.push(bvid);
-      return { url: `https://cdn/${bvid}`, duration: 90 };
-    },
-    buildBiliProxyUrl: url => url,
-    audioCache: { set() {} },
-    biliProxyState: {},
-  };
-  vm.createContext(context);
-  const result = await vm.runInContext(
-    `${appSource.slice(start, end)}\nfetchBilibiliAudio('song','artist','anime','OP','key',new Set(['broken']))`,
-    context,
-  );
-  assert.deepEqual(attempted, ['working']);
-  assert.equal(result.bvid, 'working');
-});
-
 test('automatic recovery remembers earlier failed sources and moves to a new source', async () => {
   const start = appSource.indexOf('async function recoverQuestionAudio(');
   const end = appSource.indexOf('function buildBiliProxyUrl(', start);
@@ -692,7 +622,7 @@ test('automatic recovery remembers earlier failed sources and moves to a new sou
     currentSong: { title: 'song', anime: 'anime', artist: 'artist' },
     lastAudioResult: { source: 'itunes', url: 'https://itunes.test/clip' },
     mediaRetryCount: 0, fetchGeneration: 1,
-    failedAudioSources: new Set(), failedBiliVideos: new Set(),
+    failedAudioSources: new Set(), failedBiliVideos: new Set(), failedItunesUrls: new Set(),
   };
   const context = {
     gameState,
@@ -710,7 +640,8 @@ test('automatic recovery remembers earlier failed sources and moves to a new sou
   vm.runInContext(appSource.slice(start, end), context);
   await context.recoverQuestionAudio('failed');
   await context.recoverQuestionAudio('failed again');
-  assert.deepEqual(seen, [['itunes'], ['itunes', 'youtube']]);
+  assert.deepEqual([...gameState.failedItunesUrls], ['https://itunes.test/clip']);
+  assert.deepEqual(seen, [[], ['youtube']]);
 });
 
 test('manual reload retries the selected source even in Bilibili-only mode', async () => {
@@ -771,7 +702,7 @@ test('one player volume update applies to native audio, YouTube, and every slide
   assert.ok(start >= 0 && end > start, 'shared player volume helpers are missing');
   const elements = new Map([
     ['volSlider', { value: '' }], ['fpVolRange', { value: '' }],
-    ['musicVolRange', { value: '' }], ['libraryVolRange', { value: '' }],
+    ['libraryVolRange', { value: '' }],
     ['libraryPreviewAudio', { volume: 1 }], ['volValue', { textContent: '' }],
   ]);
   const storage = new Map();
@@ -794,7 +725,6 @@ test('one player volume update applies to native audio, YouTube, and every slide
   assert.equal(context.ytPlayer.volume, 35);
   assert.equal(elements.get('volSlider').value, '35');
   assert.equal(elements.get('fpVolRange').value, '35');
-  assert.equal(elements.get('musicVolRange').value, '35');
   assert.equal(elements.get('libraryVolRange').value, '35');
   assert.equal(elements.get('libraryPreviewAudio').volume, 0.35);
   assert.equal(elements.get('volValue').textContent, '35%');

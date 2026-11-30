@@ -56,7 +56,7 @@ test('official matching iTunes preview outranks an equally identified YouTube up
 
 test('a pinned YouTube video does not bypass a valid iTunes preview', async () => {
     const pinned = { ...song, youtubeVideoId: 'pinned' };
-    const ctx = { gameState: {}, getAllSongs: () => [pinned], audioSourcePref: 'itunes-youtube',
+    const ctx = { isRejectedAudio: () => false, gameState: {}, getAllSongs: () => [pinned], audioSourcePref: 'itunes-youtube',
         searchQuizItunesCandidates: async () => [{ source: 'itunes', title: song.title, artist: song.artist, url: 'preview' }],
         searchQuizYouTubeCandidates: async () => [], rankAudioCandidates, sourceFailurePenalty: () => 0,
         settleWithin: p => p, GATHER_HARD: 8000, GATHER_GRACE: 700, STRONG_SCORE: 90,
@@ -71,7 +71,7 @@ test('YouTube resume preserves position without stopping or reloading the shared
     let played = 0, stopped = 0, loaded = 0;
     const ctx = { playLock: false, gameState: { isPlaying: false }, quizYT: { active: true, videoId: 'same' }, ytReady: true,
         ytPlayer: { playVideo() { played++; }, loadVideoById() { loaded++; }, getCurrentTime: () => 12, getVideoData: () => ({ video_id: 'same' }) },
-        stopFullPlayer() { stopped++; }, stopMusicPlayer() {}, setQuizMediaState() {}, armQuizMediaTimeout() {}, clearTimeout() {} };
+        stopFullPlayer() { stopped++; }, setQuizMediaState() {}, armQuizMediaTimeout() {}, clearTimeout() {} };
     vm.createContext(ctx);
     vm.runInContext(app.slice(app.indexOf('function togglePlay()'), app.indexOf('function stopQuizYT()')), ctx);
     ctx.togglePlay();
@@ -81,7 +81,7 @@ test('YouTube resume preserves position without stopping or reloading the shared
 });
 
 test('iTunes returns its first verified recording without waiting for a hung spelling query', async () => {
-    const ctx = { ITUNES_TIMEOUT: 5000, audioSearchQueries: () => ({ itunes: ['hung', 'valid'] }), rankAudioCandidates,
+    const ctx = { isRejectedAudio: () => false, ITUNES_TIMEOUT: 5000, audioSearchQueries: () => ({ itunes: ['hung', 'valid'] }), rankAudioCandidates,
         fetch: async url => url.includes('term=hung') ? new Promise(() => {}) : ({ ok: true,
             json: async () => ({ results: [{ trackName: song.title, artistName: song.artist, previewUrl: 'official' }] }) }),
         AbortController, setTimeout: () => 1, clearTimeout() {} };

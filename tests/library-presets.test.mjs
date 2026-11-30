@@ -124,16 +124,27 @@ test('frozen seasonal ranks refer only to published identities and preserve thei
     const { SONGS } = await loadData('../songs.js'), { SEASONAL_POOLS } = await loadData('../seasonal-pools.js');
     const published = [...SONGS, ...Object.values(SEASONAL_POOLS).flat()];
     const manifest = JSON.parse(fs.readFileSync(new URL('../candidates/season-archive-manifest.json', import.meta.url)));
-    assert.equal(Object.keys(PRESET_SEASON_RANKS).length, 28);
+    assert.deepEqual(Object.keys(PRESET_SEASON_RANKS).sort(), Object.keys(SEASONAL_POOLS).filter(key => key >= '2020-01').sort());
     for (const [season, positions] of Object.entries(PRESET_SEASON_RANKS)) {
         assert.equal(positions.length, 15);
         const expansionFile = new URL(`../candidates/${season}-expansion.json`, import.meta.url);
         const expansion = fs.existsSync(expansionFile) ? JSON.parse(fs.readFileSync(expansionFile)) : null;
+        let sourceRows = manifest.seasons[season]?.selected || [];
+        if (!sourceRows.length) {
+            const file = ['reviewed', 'bangumi'].map(suffix => new URL(`../candidates/${season}-${suffix}.json`, import.meta.url))
+                .find(file => fs.existsSync(file));
+            assert.ok(file, `${season} requires a frozen review record`);
+            sourceRows = JSON.parse(fs.readFileSync(file)).selected;
+            assert.deepEqual(positions, Array.from({ length: 15 }, (_, index) => {
+                const show = sourceRows.find(row => row.rank === index + 1);
+                return show ? [show.bangumiId, show.anilistId] : null;
+            }));
+        }
         for (const [index, ids] of positions.entries()) {
             if (!ids) continue;
             const [bangumiId, anilistId] = ids;
             assert.ok(published.some(s => s.anilistId === anilistId || s.bangumiId === bangumiId), `${season} rank ${index + 1} is published`);
-            const source = manifest.seasons[season].selected.find(r => r.rank === index + 1) || expansion?.selected.find(r => r.rank === index + 1);
+            const source = sourceRows.find(r => r.rank === index + 1) || expansion?.selected.find(r => r.rank === index + 1);
             assert.deepEqual(ids, [source.bangumiId, source.anilistId]);
         }
     }

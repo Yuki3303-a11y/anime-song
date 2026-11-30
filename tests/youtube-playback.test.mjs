@@ -28,7 +28,7 @@ test('waiting for a user gesture stops the skip timer but keeps answers disabled
 test('unavailable YouTube player is bypassed for pins, backups, search and resolved cache', async () => {
     const song = { title: 'TEST ME', artist: 'CHANMINA', anime: 'Oshi no Ko', type: 'OP', youtubeVideoId: 'pinned' };
     let ytSearches = 0;
-    const context = { gameState: { currentSong: song, youtubeUnavailableUntil: Date.now() + 60000 },
+    const context = { rejectedAudio: new Set(), gameState: { currentSong: song, youtubeUnavailableUntil: Date.now() + 60000 },
         audioSourcePref: 'itunes-youtube', resolvedAudioCache: new Map(), fetchAudioInFlight: new Map(),
         getAllSongs: () => [song], SEASONAL_POOLS: {}, sourceFailurePenalty: () => 0,
         searchQuizItunesCandidates: async () => [{ source: 'itunes', url: 'correct', title: song.title, artist: song.artist }],
@@ -97,6 +97,42 @@ test('a native play permission error waits for a click rather than excluding iTu
     assert.equal(state, 'awaiting-play');
 });
 
+test('a new solo question starts native playback once; review and locked questions stay quiet', () => {
+    let starts = 0;
+    const state = { mode: 'single', mediaState: 'buffering', isLocked: false, viewingHistory: false, isPlaying: false };
+    const ctx = { audio: {}, gameState: state, fpUseAudio: false, quizYT: { active: false },
+        togglePlay() { starts++; state.isPlaying = true; }, setQuizMediaState() {}, sourceLabel() {} };
+    vm.createContext(ctx);
+    vm.runInContext(app.slice(app.indexOf('audio.oncanplay ='), app.indexOf('audio.onstalled =')), ctx);
+    ctx.audio.oncanplay();
+    ctx.audio.oncanplay();
+    state.isPlaying = false;
+    state.viewingHistory = true;
+    ctx.audio.oncanplay();
+    state.viewingHistory = false;
+    state.isLocked = true;
+    ctx.audio.oncanplay();
+    assert.equal(starts, 1);
+});
+
+test('a silent native preview hands over to a known alternative within five seconds', async () => {
+    let expire, delay, recovered = 0, finish;
+    const pending = new Promise(resolve => { finish = resolve; });
+    const ctx = { libraryPreviewSession: { isCurrent: () => true }, libraryPreviewState: '',
+        libraryPreviewResult: null, libraryPreviewSource: '', libraryPreviewUrl: '', libraryPreviewVideo: '',
+        libraryPreviewTimer: null, playerVolume: 45, $: () => ({ play: () => pending }), updateLibraryPreviewUI() {},
+        clearTimeout() {}, setTimeout(fn, ms) { expire = fn; delay = ms; }, recoverLibraryPreviewAudio() { recovered++; } };
+    vm.createContext(ctx);
+    vm.runInContext(app.slice(app.indexOf('async function prepareLibraryPreviewAudio('), app.indexOf('async function recoverLibraryPreviewAudio(')), ctx);
+    const play = ctx.prepareLibraryPreviewAudio({ source: 'itunes', url: 'clip',
+        alternatives: [{ source: 'bilibili', bvid: 'backup' }] }, 1);
+    assert.equal(delay, 5000);
+    expire();
+    assert.equal(recovered, 1);
+    finish();
+    await play;
+});
+
 test('a silent YouTube preview timeout recovers instead of claiming that the audio is ready', async () => {
     let timeout;
     let recovered = 0;
@@ -117,7 +153,7 @@ test('a search started before the player failed cannot return a late YouTube can
     let release;
     const pending = new Promise(resolve => { release = resolve; });
     const song = { title: 'song', artist: 'artist', anime: 'anime', type: 'OP' };
-    const context = { gameState: { currentSong: song }, getAllSongs: () => [song], audioSourcePref: 'itunes-youtube',
+    const context = { isRejectedAudio: () => false, gameState: { currentSong: song }, getAllSongs: () => [song], audioSourcePref: 'itunes-youtube',
         searchQuizItunesCandidates: async () => [], searchQuizYouTubeCandidates: () => pending,
         rankAudioCandidates: (_song, values) => values.map(value => ({ ...value, score: 100 })), sourceFailurePenalty: () => 0,
         settleWithin: promise => promise, GATHER_HARD: 8000, GATHER_GRACE: 700, STRONG_SCORE: 90,

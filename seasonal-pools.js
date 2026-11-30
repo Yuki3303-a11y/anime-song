@@ -58,7 +58,9 @@ export const SEASONAL_POOLS = {
         "澤野弘之"
       ],
       "themeId": 14133,
-      "themeSequence": 1
+      "themeSequence": 1,
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b0/22/5d/b0225d90-c009-0fd4-c4f1-080d17877ff6/mzaf_18368694807167727659.plus.aac.p.m4a",
+      "youtubeVideoId": "bQVMACYeCYs"
     },
     {
       "titleCN": "潜在的なアイ",
@@ -1414,9 +1416,11 @@ export const SEASONAL_POOLS = {
       "artistAliases": [
         "yonige"
       ],
-      "youtubeVideoId": "nZCiKkK6LH8",
+      "youtubeVideoId": "e3YbPn7E1ko",
       "themeId": 14325,
-      "themeSequence": 1
+      "themeSequence": 1,
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c0/8f/9a/c08f9af6-eeb4-3249-aca6-d02b1c6d7b27/mzaf_7141227988188348859.plus.aac.p.m4a",
+      "bilibiliVideoId": "BV1t6oQBKEWB"
     },
     {
       "title": "Kanjou Glass",
@@ -3130,7 +3134,9 @@ export const SEASONAL_POOLS = {
       ],
       "youtubeVideoId": "3F8-KF40VhI",
       "themeId": 14538,
-      "themeSequence": 1
+      "themeSequence": 1,
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e6/43/46/e643465a-6263-cdc4-3292-5eaf6b0b29e3/mzaf_3656408663780551437.plus.aac.p.m4a",
+      "bilibiliVideoId": "BV1EDMP6PEBf"
     },
     {
       "titleCN": "祈り、終われば",
@@ -3167,9 +3173,11 @@ export const SEASONAL_POOLS = {
         "忘れらんねえよ",
         "Wasureranneyo"
       ],
-      "youtubeVideoId": "RhR9I9vh97A",
+      "youtubeVideoId": "46Z-WQv_vFc",
       "themeId": 14476,
-      "themeSequence": 1
+      "themeSequence": 1,
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c9/28/83/c9288393-3515-ef7b-6d51-1186cf21bedc/mzaf_14081471784850322326.plus.aac.p.m4a",
+      "bilibiliVideoId": "BV1YDTq6EEBK"
     },
     {
       "titleCN": "煙とブルー",
@@ -4547,14 +4555,16 @@ export const SEASONAL_POOLS = {
       "animethemesUrl": "https://animethemes.moe/anime/seitokai_ni_mo_ana_wa_aru",
       "animeCN": "学生会也有洞！",
       "animeNative": "生徒会にも穴はある！",
-      "youtubeVideoId": "LaSvJIWT4j4",
+      "youtubeVideoId": "YAds5em3jNs",
       "artistAliases": [
         "三月のパンタシア",
         "Sangatsu no Phantasia",
         "三月的Phantasia"
       ],
       "themeId": 14789,
-      "themeSequence": 1
+      "themeSequence": 1,
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1a/e2/50/1ae250ec-8bdc-2c59-b8bc-83732524b80b/mzaf_7340175265474749794.plus.aac.p.m4a",
+      "bilibiliVideoId": "BV1q2Hj6aEVZ"
     },
     {
       "titleCN": "ぴ",
@@ -4596,7 +4606,9 @@ export const SEASONAL_POOLS = {
         "铃木爱奈"
       ],
       "themeId": 14742,
-      "themeSequence": 1
+      "themeSequence": 1,
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c1/72/3a/c1723a05-39ab-133b-265a-48d481a58f8f/mzaf_47078439635106650.plus.aac.p.m4a",
+      "youtubeVideoId": "OiQo6YyJ_pM"
     },
     {
       "titleCN": "＄・￥・€",
@@ -5811,7 +5823,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2020,
       "themeId": 10007,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/ishuzoku_reviewers"
+      "animethemesUrl": "https://animethemes.moe/anime/ishuzoku_reviewers",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/e0/b1/d1/e0b1d172-5cd7-9c25-e989-bc1628da358d/mzaf_16509507386760045343.plus.aac.p.m4a",
+      "youtubeVideoId": "QLO4tg0ubXc"
     },
     {
       "title": "Hanabira Ondo",
@@ -7098,7 +7112,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2020,
       "themeId": 9704,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/kakushigoto"
+      "animethemesUrl": "https://animethemes.moe/anime/kakushigoto",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/80/07/3e/80073e6e-d678-7863-d418-777b3d3b3e5c/mzaf_2886771154917314402.plus.aac.p.m4a",
+      "youtubeVideoId": "XVDG299bB34"
     },
     {
       "title": "Otome no Route wa Hitotsu ja Nai!",
@@ -8455,7 +8471,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2020,
       "themeId": 9602,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/rezero_kara_hajimeru_isekai_seikatsu_2nd_season"
+      "animethemesUrl": "https://animethemes.moe/anime/rezero_kara_hajimeru_isekai_seikatsu_2nd_season",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e3/8d/fe/e38dfe4c-4397-4bbf-86cb-73b45af820cd/mzaf_16861619740984871727.plus.aac.p.m4a",
+      "youtubeVideoId": "uaRnwnmqrws"
     },
     {
       "title": "Memento",
@@ -8493,7 +8511,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2020,
       "themeId": 9616,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/yahari_ore_no_seishun_love_comedy_wa_machigatteiru_kan"
+      "animethemesUrl": "https://animethemes.moe/anime/yahari_ore_no_seishun_love_comedy_wa_machigatteiru_kan",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/30/0b/09/300b0965-a987-5938-6577-d0fbeade6739/mzaf_11685319404563005280.plus.aac.p.m4a",
+      "youtubeVideoId": "5EggZdAvyzU"
     },
     {
       "title": "Diamond no Jundo",
@@ -9207,7 +9227,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2020,
       "themeId": 9496,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/majo_no_tabitabi"
+      "animethemesUrl": "https://animethemes.moe/anime/majo_no_tabitabi",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview114/v4/0b/d5/33/0bd53326-ca23-3e17-bb0c-b15fa78f9377/mzaf_8797918485247527289.plus.aac.p.m4a",
+      "youtubeVideoId": "ufLKDNlLrAQ"
     },
     {
       "title": "Hai-iro no Saga",
@@ -10764,7 +10786,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2021,
       "themeId": 9811,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/uma_musume_pretty_derby_season_2"
+      "animethemesUrl": "https://animethemes.moe/anime/uma_musume_pretty_derby_season_2",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fe/0b/ce/fe0bce02-3a65-bc30-7911-af49bf880649/mzaf_2568134955025191272.plus.aac.p.m4a",
+      "youtubeVideoId": "6zQ0myS_o60"
     },
     {
       "title": "winning the soul",
@@ -12120,7 +12144,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2021,
       "themeId": 10145,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/odd_taxi"
+      "animethemesUrl": "https://animethemes.moe/anime/odd_taxi",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8c/00/5d/8c005d0c-9739-6667-f42a-040eb53bfad0/mzaf_928997701577885272.plus.aac.p.m4a",
+      "youtubeVideoId": "LKMw0hBDBUw"
     },
     {
       "title": "Sugarless Kiss",
@@ -12177,7 +12203,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2021,
       "themeId": 10177,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/86"
+      "animethemesUrl": "https://animethemes.moe/anime/86",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4c/a9/a0/4ca9a035-ad1b-3644-1e6a-c2e9c63f5eae/mzaf_15205035709697363107.plus.aac.p.m4a",
+      "youtubeVideoId": "plUBYKEeloI"
     },
     {
       "titleCN": "Avid",
@@ -13431,7 +13459,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2021,
       "themeId": 10388,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/kobayashi_san_chi_no_maid_dragon_s"
+      "animethemesUrl": "https://animethemes.moe/anime/kobayashi_san_chi_no_maid_dragon_s",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ed/6f/f6/ed6ff619-4175-c638-4251-84dc779ef517/mzaf_13341570717558375284.plus.aac.p.m4a",
+      "youtubeVideoId": "XCs7FacjHQY"
     },
     {
       "title": "Maid with Dragons❤︎",
@@ -14812,7 +14842,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2021,
       "themeId": 10765,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/mushoku_tensei_isekai_ittara_honki_dasu_part_2"
+      "animethemesUrl": "https://animethemes.moe/anime/mushoku_tensei_isekai_ittara_honki_dasu_part_2",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview114/v4/15/45/9d/15459da3-dd01-62e8-c448-a8fe96de1938/mzaf_14940444778930130257.plus.aac.p.m4a",
+      "youtubeVideoId": "ZwJZa9mrwBw"
     },
     {
       "title": "Keishou no Uta",
@@ -14926,7 +14958,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2021,
       "themeId": 10754,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/86_2nd_season"
+      "animethemesUrl": "https://animethemes.moe/anime/86_2nd_season",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1e/2b/c1/1e2bc189-e0cb-a3cc-4dc0-716b0224f069/mzaf_1881911133802403387.plus.aac.p.m4a",
+      "youtubeVideoId": "gB3gUq5A1W0"
     },
     {
       "title": "Alchemilla",
@@ -17103,7 +17137,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2022,
       "themeId": 11396,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/kaguya_sama_wa_kokurasetai_ultra_romantic"
+      "animethemesUrl": "https://animethemes.moe/anime/kaguya_sama_wa_kokurasetai_ultra_romantic",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d4/58/25/d458250d-62b1-3fe3-3061-ad2980392dee/mzaf_10210552461015414081.plus.aac.p.m4a",
+      "youtubeVideoId": "vptdHEUZN10"
     },
     {
       "title": "Heart wa Oteage",
@@ -22492,7 +22528,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2023,
       "themeId": 11991,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/oniichan_wa_oshimai"
+      "animethemesUrl": "https://animethemes.moe/anime/oniichan_wa_oshimai",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/eb/61/2f/eb612f6e-b015-7eb3-b5c5-a5ebb2ee5023/mzaf_8739243144641386717.plus.aac.p.m4a",
+      "youtubeVideoId": "zymfiOtew9I"
     },
     {
       "title": "Himegoto＊Crisisters",
@@ -23982,7 +24020,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2023,
       "themeId": 12343,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/bang_dream_its_mygo"
+      "animethemesUrl": "https://animethemes.moe/anime/bang_dream_its_mygo",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/73/46/97/734697b6-03d0-9771-1897-3e6fef08e38e/mzaf_15959749137406295167.plus.aac.p.m4a",
+      "youtubeVideoId": "_CraJ8654Bg"
     },
     {
       "title": "Shiori",
@@ -24020,7 +24060,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2023,
       "themeId": 12434,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/mushoku_tensei_ii_isekai_ittara_honki_dasu"
+      "animethemesUrl": "https://animethemes.moe/anime/mushoku_tensei_ii_isekai_ittara_honki_dasu",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5a/49/68/5a496895-356a-d26d-1527-9d3a7c8df595/mzaf_11980565992087727093.plus.aac.p.m4a",
+      "youtubeVideoId": "_NIp8wvNXmM"
     },
     {
       "title": "Musubime",
@@ -27221,7 +27263,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2023,
       "themeId": 12597,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/kusuriya_no_hitorigoto"
+      "animethemesUrl": "https://animethemes.moe/anime/kusuriya_no_hitorigoto",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/6b/2d/06/6b2d06e2-36ae-4534-c626-10c37d451617/mzaf_14645407142464550970.plus.aac.p.m4a",
+      "youtubeVideoId": "v-WcMQbXbKY"
     },
     {
       "title": "Ambivalent",
@@ -27301,7 +27345,10 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2023,
       "themeId": 12592,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/kimi_no_koto_ga_dai_dai_dai_dai_daisuki_na_100nin_no_kanojo"
+      "animethemesUrl": "https://animethemes.moe/anime/kimi_no_koto_ga_dai_dai_dai_dai_daisuki_na_100nin_no_kanojo",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a2/fd/a8/a2fda87d-db4b-502e-086b-84334fd7b7b6/mzaf_236342365099641387.plus.aac.p.m4a",
+      "bilibiliVideoId": "BV1Hh4y1q7tp",
+      "youtubeVideoId": "cBhaKIqvUrQ"
     },
     {
       "title": "Sweet Sign",
@@ -28906,7 +28953,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2024,
       "themeId": 12655,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/mahou_shoujo_ni_akogarete"
+      "animethemesUrl": "https://animethemes.moe/anime/mahou_shoujo_ni_akogarete",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/41/b6/93/41b6938c-fea0-08e9-1e80-76f880a7fa76/mzaf_12621845317533585584.plus.aac.p.m4a",
+      "youtubeVideoId": "UzmxIlN4RRk"
     },
     {
       "title": "Toge Toge Sadistic",
@@ -30392,7 +30441,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2024,
       "themeId": 12859,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/kono_subarashii_sekai_ni_shukufuku_wo_3"
+      "animethemesUrl": "https://animethemes.moe/anime/kono_subarashii_sekai_ni_shukufuku_wo_3",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/31/ff/54/31ff5415-8d19-b42e-15bc-899a6ee2fdfd/mzaf_14670825235167896868.plus.aac.p.m4a",
+      "youtubeVideoId": "DfjAGqcdg6o"
     },
     {
       "title": "Ano Hi no Mama no Bokura",
@@ -31919,7 +31970,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2024,
       "themeId": 12981,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/tokidoki_bosotto_russia_go_de_dereru_tonari_no_alya_san"
+      "animethemesUrl": "https://animethemes.moe/anime/tokidoki_bosotto_russia_go_de_dereru_tonari_no_alya_san",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1a/eb/03/1aeb034d-9826-8aa4-142b-bda5dad45c36/mzaf_7693415494682986218.plus.aac.p.m4a",
+      "youtubeVideoId": "WMdXTiLrT2g"
     },
     {
       "title": "Gakuen Tengoku",
@@ -33689,7 +33742,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2024,
       "themeId": 13269,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/rezero_kara_hajimeru_isekai_seikatsu_3rd_season"
+      "animethemesUrl": "https://animethemes.moe/anime/rezero_kara_hajimeru_isekai_seikatsu_3rd_season",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/80/76/31/8076318a-cd3b-2d41-ae6d-3345a504dc59/mzaf_12824920359887389449.plus.aac.p.m4a",
+      "youtubeVideoId": "wKvBpv2idRc"
     },
     {
       "title": "NOX LUX",
@@ -35204,7 +35259,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2025,
       "themeId": 13417,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/bang_dream_ave_mujica"
+      "animethemesUrl": "https://animethemes.moe/anime/bang_dream_ave_mujica",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8c/fb/70/8cfb706e-01a9-5eb6-b154-c25c34b657db/mzaf_8473314610296989148.plus.aac.p.m4a",
+      "youtubeVideoId": "FWXkipC-vqs"
     },
     {
       "title": "Georgette Me, Georgette You",
@@ -36753,7 +36810,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2025,
       "themeId": 13654,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/apocalypse_hotel"
+      "animethemesUrl": "https://animethemes.moe/anime/apocalypse_hotel",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d1/ab/7c/d1ab7cbe-39b3-974c-5511-11fdf319e49e/mzaf_18203519019256738775.plus.aac.p.m4a",
+      "youtubeVideoId": "oHs-XfeUjIU"
     },
     {
       "title": "Capsule",
@@ -36810,7 +36869,10 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2025,
       "themeId": 13638,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/hibi_wa_sugiredo_meshi_umashi"
+      "animethemesUrl": "https://animethemes.moe/anime/hibi_wa_sugiredo_meshi_umashi",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/0d/2f/e3/0d2fe3bd-0a20-4853-0a11-ae8fa9900c0f/mzaf_8997131229790686060.plus.aac.p.m4a",
+      "bilibiliVideoId": "BV1iZLJzuE6S",
+      "youtubeVideoId": "ihJy6p71nuA"
     },
     {
       "title": "Miso Shiro to Butter",
@@ -38190,7 +38252,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2025,
       "themeId": 13871,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/nukitashi_the_animation"
+      "animethemesUrl": "https://animethemes.moe/anime/nukitashi_the_animation",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/15/25/1c/15251c1f-6554-73e1-f8f6-93f2315f236f/mzaf_6880196659813183108.plus.aac.p.m4a",
+      "bilibiliVideoId": "BV1WEb5zBELA"
     },
     {
       "title": "Saikai-kei Joshi wa Dou Surya Ii desu ka?",
@@ -38228,7 +38292,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2025,
       "themeId": 13791,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/watashi_ga_koibito_ni_nareru_wake_nai_jan_muri_muri_muri_ja_nakatta"
+      "animethemesUrl": "https://animethemes.moe/anime/watashi_ga_koibito_ni_nareru_wake_nai_jan_muri_muri_muri_ja_nakatta",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/02/c3/24/02c32418-0a9e-058e-43ce-76c8fe35d5fd/mzaf_6310133338119242446.plus.aac.p.m4a",
+      "youtubeVideoId": "o4OsvOqHnZM"
     },
     {
       "title": "Mayocchauwa",
@@ -39519,7 +39585,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2025,
       "themeId": 14126,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/kaguyasama_wa_kokurasetai_otona_e_no_kaidan"
+      "animethemesUrl": "https://animethemes.moe/anime/kaguyasama_wa_kokurasetai_otona_e_no_kaidan",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/99/78/2d/99782d21-5ab9-d04c-d449-9f0c9552f7e3/mzaf_5831731405171027513.plus.aac.p.m4a",
+      "youtubeVideoId": "4ANpychCrf0"
     },
     {
       "title": "Aka to Ao",
@@ -39557,7 +39625,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2025,
       "themeId": 14034,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/spy_x_family_season_3"
+      "animethemesUrl": "https://animethemes.moe/anime/spy_x_family_season_3",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/db/f9/8c/dbf98ce4-06b0-daf3-51b4-f3b610d46320/mzaf_4945383719143447904.plus.aac.p.m4a",
+      "youtubeVideoId": "Cn6evNNykVI"
     },
     {
       "title": "Actor",
@@ -40747,7 +40817,8 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2009,
       "themeId": 3460,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/k_on"
+      "animethemesUrl": "https://animethemes.moe/anime/k_on",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9a/fb/61/9afb61f8-53c6-85e7-98b4-5b4860d448ed/mzaf_14500538825935710941.plus.aac.p.m4a"
     },
     {
       "title": "Hologram",
@@ -41144,7 +41215,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2007,
       "themeId": 2605,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/clannad"
+      "animethemesUrl": "https://animethemes.moe/anime/clannad",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/47/c5/1c/47c51c03-e84d-b77b-c8f3-d2c69291fc41/mzaf_5675658023119751240.plus.aac.p.m4a",
+      "bilibiliVideoId": "BV1XW411t7K3"
     },
     {
       "title": "euphoric field",
@@ -41476,7 +41549,8 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2010,
       "themeId": 3834,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/k_on_2010"
+      "animethemesUrl": "https://animethemes.moe/anime/k_on_2010",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b2/18/c9/b218c9f0-bbfe-4279-17af-edc8543a8f33/mzaf_64163119980499326.plus.aac.p.m4a"
     },
     {
       "title": "Utauyo!! MIRACLE",
@@ -49090,7 +49164,8 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2013,
       "themeId": 5293,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/yahari_ore_no_seishun_love_comedy_wa_machigatteiru"
+      "animethemesUrl": "https://animethemes.moe/anime/yahari_ore_no_seishun_love_comedy_wa_machigatteiru",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9a/3b/24/9a3b248d-88da-b681-337e-e880a91c26e9/mzaf_16821711549145825801.plus.aac.p.m4a"
     },
     {
       "title": "Hello Alone",
@@ -50112,7 +50187,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2013,
       "themeId": 4939,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/kill_la_kill"
+      "animethemesUrl": "https://animethemes.moe/anime/kill_la_kill",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c3/61/47/c361477b-fd29-69b1-0bda-fe307ec98e41/mzaf_7693171246653086489.plus.aac.p.m4a",
+      "youtubeVideoId": "XY3RhMPMWAk"
     },
     {
       "title": "ambiguous",
@@ -53567,7 +53644,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2014,
       "themeId": 5539,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/shirobako"
+      "animethemesUrl": "https://animethemes.moe/anime/shirobako",
+      "bilibiliVideoId": "BV1mx411w7LC",
+      "youtubeVideoId": "vSz1eOEv9Pk"
     },
     {
       "title": "COLORFUL BOX",
@@ -56023,7 +56102,10 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2015,
       "themeId": 6514,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/saenai_heroine_no_sodatekata"
+      "animethemesUrl": "https://animethemes.moe/anime/saenai_heroine_no_sodatekata",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/34/33/1b/34331ba2-c844-e1a8-fcbc-fa391008dd8e/mzaf_8607788568944813521.plus.aac.p.m4a",
+      "bilibiliVideoId": "BV1gt4y1a7uA",
+      "youtubeVideoId": "9bY3qGIBmm4"
     },
     {
       "title": "Colorful.",
@@ -56679,7 +56761,8 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2015,
       "themeId": 6354,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/hibike_euphonium"
+      "animethemesUrl": "https://animethemes.moe/anime/hibike_euphonium",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0d/72/33/0d72338e-d5ca-3ea9-3d7a-dbe2f9add491/mzaf_10772305348856892835.plus.aac.p.m4a"
     },
     {
       "title": "Tutti!",
@@ -58705,7 +58788,8 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2016,
       "themeId": 7053,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/rezero_kara_hajimeru_isekai_seikatsu"
+      "animethemesUrl": "https://animethemes.moe/anime/rezero_kara_hajimeru_isekai_seikatsu",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/95/81/26/95812647-aea7-05cc-0dea-377dbadacea9/mzaf_8378274638684381584.plus.aac.p.m4a"
     },
     {
       "title": "Paradisus-Paradoxum",
@@ -61107,7 +61191,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2017,
       "themeId": 7861,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/kobayashi_san_chi_no_maid_dragon"
+      "animethemesUrl": "https://animethemes.moe/anime/kobayashi_san_chi_no_maid_dragon",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/2a/1b/1c/2a1b1c3e-c84f-8b5a-73e0-369ed82a7eaf/mzaf_17019996119581379635.plus.aac.p.m4a",
+      "youtubeVideoId": "maKok2RItxM"
     },
     {
       "title": "Ishukan Communication",
@@ -67392,7 +67478,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2019,
       "themeId": 9214,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/shingeki_no_kyojin_season_3_part_2"
+      "animethemesUrl": "https://animethemes.moe/anime/shingeki_no_kyojin_season_3_part_2",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ca/00/a6/ca00a6ba-6946-c00f-1183-ef4f47aedfa1/mzaf_13065750742760948138.plus.aac.p.m4a",
+      "youtubeVideoId": "5IdD-y4KKVA"
     },
     {
       "title": "Name of Love",
@@ -69254,7 +69342,9 @@ export const SEASONAL_POOLS = {
       "releaseYear": 2009,
       "themeId": 3373,
       "themeSequence": 1,
-      "animethemesUrl": "https://animethemes.moe/anime/bakemonogatari"
+      "animethemesUrl": "https://animethemes.moe/anime/bakemonogatari",
+      "itunesPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/59/4c/1f/594c1f64-ceec-1ebd-186c-3c741c7be6f3/mzaf_13354951589892413424.plus.aac.p.m4a",
+      "youtubeVideoId": "YgzFgtmx4jA"
     },
     {
       "title": "Kaerimichi",

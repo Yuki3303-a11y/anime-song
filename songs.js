@@ -18,7 +18,7 @@ export const SONGS = [
     { titleCN: "HEART MOVING", title: "HEART MOVING", anime: "美少女战士", artist: "高松美砂绘", type: "ED", artistAliases: ["高松美砂絵","Misae Takamatsu"] , season: "1992-01", releaseYear: 1992, anilistId: 530, bangumiId: 1510 },
 
     // ===== EVA =====
-    { titleCN: "残酷天使的行动纲领", title: "Zankoku na Tenshi no Thesis", anime: "新世纪福音战士", artist: "高桥洋子", type: "OP", animeNative: "新世紀エヴァンゲリオン" , season: "1995-10", releaseYear: 1995, anilistId: 30, bangumiId: 265 },
+    { titleCN: "残酷天使的行动纲领", title: "Zankoku na Tenshi no Thesis", anime: "新世纪福音战士", artist: "高桥洋子", type: "OP", animeNative: "新世紀エヴァンゲリオン" , season: "1995-10", releaseYear: 1995, anilistId: 30, bangumiId: 265, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c7/d7/de/c7d7de40-0978-3ba4-c59b-6e3e2965b9af/mzaf_17511570656011858412.plus.aac.p.m4a", bilibiliVideoId: "BV1cV6UBgEnA", youtubeVideoId: "o6wtDPVkKqI" },
     { titleCN: "One Last Kiss", title: "One Last Kiss", anime: "新世纪福音战士新剧场版：终", artist: "宇多田光", type: "ED", animeNative: "シン・エヴァンゲリオン劇場版" , season: "2021-01", releaseYear: 2021, anilistId: 3786, bangumiId: 29883 },
 
     // ===== 浪客剑心 =====
@@ -58,7 +58,7 @@ export const SONGS = [
 
     // ===== 钢之炼金术师 =====
     { titleCN: "READY STEADY GO", title: "READY STEADY GO", anime: "钢之炼金术师", artist: "L'Arc~en~Ciel", type: "OP" , season: "2003-10", releaseYear: 2003, anilistId: 121, bangumiId: 315 },
-    { titleCN: "again", title: "again", anime: "钢之炼金术师 FULLMETAL ALCHEMIST", artist: "YUI", type: "OP", animeNative: "鋼の錬金術師 FULLMETAL ALCHEMIST" , season: "2009-04", releaseYear: 2009, anilistId: 5114, bangumiId: 1428 },
+    { titleCN: "again", title: "again", anime: "钢之炼金术师 FULLMETAL ALCHEMIST", artist: "YUI", type: "OP", animeNative: "鋼の錬金術師 FULLMETAL ALCHEMIST" , season: "2009-04", releaseYear: 2009, anilistId: 5114, bangumiId: 1428, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/72/a8/da/72a8dad1-b165-e263-c6b9-15461a42a5eb/mzaf_2430704419323903567.plus.aac.p.m4a", youtubeVideoId: "S2IOrt-n2fc" },
 
     // ===== 高达SEED =====
     { titleCN: "INVOKE", title: "INVOKE", anime: "机动战士高达SEED", artist: "T.M.Revolution", type: "OP", animeNative: "機動戦士ガンダムSEED" , season: "2002-10", releaseYear: 2002, anilistId: 93, bangumiId: 1860 },
@@ -85,7 +85,7 @@ export const SONGS = [
     { titleCN: "サムライハート (Some Like It Hot!!)", title: "Samurai Heart (Some Like It Hot!!)", anime: "银魂 第二季", artist: "SPYAIR", type: "ED", animeNative: "銀魂(第2期)" , season: "2011-04", releaseYear: 2011, anilistId: 9969, bangumiId: 11834 },
 
     // ===== CLANNAD =====
-    { titleCN: "铭刻时间的歌", title: "Toki wo Kizamu Uta", anime: "CLANNAD ～AFTER STORY～", artist: "Lia", type: "OP", animeNative: "CLANNAD ～AFTER STORY～" , season: "2008-10", releaseYear: 2008, anilistId: 4181, bangumiId: 876 },
+    { titleCN: "铭刻时间的歌", title: "Toki wo Kizamu Uta", anime: "CLANNAD ～AFTER STORY～", artist: "Lia", type: "OP", animeNative: "CLANNAD ～AFTER STORY～" , season: "2008-10", releaseYear: 2008, anilistId: 4181, bangumiId: 876, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/77/58/57/7758570d-282e-4b07-e67f-3abc14f37c84/mzaf_6155949043302418221.plus.aac.p.m4a", bilibiliVideoId: "BV1jx411j7r1" },
     { titleCN: "团子大家族", title: "Dango Daikazoku", anime: "CLANNAD", artist: "茶太", type: "ED" , season: "2007-10", releaseYear: 2007, anilistId: 2167, bangumiId: 51 },
 
     // ===== 天元突破 =====
@@ -102,7 +102,7 @@ export const SONGS = [
     { titleCN: "白金迪斯科", title: "Platinum Disco", anime: "伪物语", artist: "井口裕香", type: "OP", artistAliases: ["井口裕香","Yuka Iguchi"] , season: "2012-01", releaseYear: 2012, anilistId: 11597, bangumiId: 23161 },
 
     // ===== 某科学的超电磁炮 =====
-    { titleCN: "only my railgun", title: "only my railgun", anime: "某科学的超电磁炮", artist: "fripSide", type: "OP" , season: "2009-10", releaseYear: 2009, anilistId: 6213, bangumiId: 2585 },
+    { titleCN: "only my railgun", title: "only my railgun", anime: "某科学的超电磁炮", artist: "fripSide", type: "OP" , season: "2009-10", releaseYear: 2009, anilistId: 6213, bangumiId: 2585, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/15/62/9f/15629f3b-0529-37ec-cd2a-c1565e5bc743/mzaf_3777364014956998446.plus.aac.p.m4a" },
     { titleCN: "LEVEL5 -judgelight-", title: "LEVEL5 -judgelight-", anime: "某科学的超电磁炮", artist: "fripSide", type: "OP" , season: "2009-10", releaseYear: 2009, anilistId: 6213, bangumiId: 2585 },
 
     // ===== 轻音少女 =====
@@ -114,11 +114,11 @@ export const SONGS = [
     { titleCN: "Brave Song", title: "Brave Song", anime: "天使的心跳", artist: "多田葵", type: "ED", animeNative: "Angel Beats!" , season: "2010-04", releaseYear: 2010, anilistId: 6547, bangumiId: 1851 },
 
     // ===== 魔法少女小圆 =====
-    { titleCN: "コネクト", title: "Connect", anime: "魔法少女小圆", artist: "ClariS", type: "OP" , season: "2011-01", releaseYear: 2011, anilistId: 9756, bangumiId: 9717 },
+    { titleCN: "コネクト", title: "Connect", anime: "魔法少女小圆", artist: "ClariS", type: "OP" , season: "2011-01", releaseYear: 2011, anilistId: 9756, bangumiId: 9717, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/49/0f/4f/490f4f5e-bfeb-4127-0db0-9a1d1728592d/mzaf_3470677867335932349.plus.aac.p.m4a", youtubeVideoId: "OrgpX-_bFqM" },
     { titleCN: "Magia", title: "Magia", anime: "魔法少女小圆", artist: "Kalafina", type: "ED" , season: "2011-01", releaseYear: 2011, anilistId: 9756, bangumiId: 9717 },
 
     // ===== Fate/Zero =====
-    { titleCN: "oath sign", title: "oath sign", anime: "Fate/Zero", artist: "LiSA", type: "OP" , season: "2011-10", releaseYear: 2011, anilistId: 10087, bangumiId: 10639 },
+    { titleCN: "oath sign", title: "oath sign", anime: "Fate/Zero", artist: "LiSA", type: "OP" , season: "2011-10", releaseYear: 2011, anilistId: 10087, bangumiId: 10639, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/00/e9/ef/00e9ef1a-e552-c7de-69c5-794a32bdd0eb/mzaf_18207629086908825135.plus.aac.p.m4a", youtubeVideoId: "OcNSFV5Io0Q" },
 
     // ===== Fate/stay night =====
     { titleCN: "Brave Shine", title: "Brave Shine", anime: "命运之夜 [无限剑制] 第二季", artist: "Aimer", type: "OP", animeNative: "Fate/stay night [Unlimited Blade Works] 2ndシーズン" , season: "2015-04", releaseYear: 2015, anilistId: 20792, bangumiId: 109386 },
@@ -128,7 +128,7 @@ export const SONGS = [
     { titleCN: "secret base ～君がくれたもの～ (10 years after Ver.)", title: "secret base ~Kimi ga Kureta Mono~", anime: "未闻花名", artist: "茅野爱衣、户松遥、早见沙织", type: "ED", artistAliases: ["茅野愛衣","戸松遥","早見沙織","Ai Kayano","Haruka Tomatsu","Saori Hayami"] , season: "2011-04", releaseYear: 2011, anilistId: 9989, bangumiId: 10440 },
 
     // ===== 刀剑神域 =====
-    { titleCN: "crossing field", title: "crossing field", anime: "刀剑神域", artist: "LiSA", type: "OP" , season: "2012-07", releaseYear: 2012, anilistId: 11757, bangumiId: 23686 },
+    { titleCN: "crossing field", title: "crossing field", anime: "刀剑神域", artist: "LiSA", type: "OP" , season: "2012-07", releaseYear: 2012, anilistId: 11757, bangumiId: 23686, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7b/98/f8/7b98f82c-21e1-e719-88ed-a94812bf02c7/mzaf_4584398930797681924.plus.aac.p.m4a", youtubeVideoId: "1aPOj0ERTEc" },
     { titleCN: "unlasting", title: "unlasting", anime: "刀剑神域 爱丽丝篇 异界战争", artist: "LiSA", type: "ED", animeNative: "ソードアート・オンライン アリシゼーション War of Underworld" , season: "2019-10", releaseYear: 2019, anilistId: 108759, bangumiId: 279457 },
 
     // ===== PSYCHO-PASS =====
@@ -144,15 +144,15 @@ export const SONGS = [
     { titleCN: "Great Days", title: "Great Days", anime: "JOJO的奇妙冒险 不灭钻石", artist: "青木カレン、长谷川大辅", type: "OP", animeNative: "ジョジョの奇妙な冒険 ダイヤモンドは砕けない", artistAliases: ["青木カレン","Karen Aoki","長谷川大輔","Daisuke Hasegawa"] , season: "2016-04", releaseYear: 2016, anilistId: 21450, bangumiId: 150490 },
 
     // ===== 中二病也要谈恋爱 =====
-    { titleCN: "Sparkling Daydream", title: "Sparkling Daydream", anime: "中二病也要谈恋爱！", artist: "ZAQ", type: "OP", animeNative: "中二病でも恋がしたい！" , season: "2012-10", releaseYear: 2012, anilistId: 14741, bangumiId: 29648 },
+    { titleCN: "Sparkling Daydream", title: "Sparkling Daydream", anime: "中二病也要谈恋爱！", artist: "ZAQ", type: "OP", animeNative: "中二病でも恋がしたい！" , season: "2012-10", releaseYear: 2012, anilistId: 14741, bangumiId: 29648, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a4/8f/67/a48f67c4-4c79-ff8a-2194-9e3e338c3d85/mzaf_12250173904236651319.plus.aac.p.m4a", youtubeVideoId: "FIAtrsMkPyM" },
 
     // ===== 冰菓 =====
-    { titleCN: "温柔的理由", title: "Yasashisa no Riyuu", anime: "冰菓", artist: "ChouCho", type: "OP" , season: "2012-04", releaseYear: 2012, anilistId: 12189, bangumiId: 27364 },
+    { titleCN: "温柔的理由", title: "Yasashisa no Riyuu", anime: "冰菓", artist: "ChouCho", type: "OP" , season: "2012-04", releaseYear: 2012, anilistId: 12189, bangumiId: 27364, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/54/cf/01/54cf019a-bf80-83a2-9fd3-ffadea430352/mzaf_12435947512517517536.plus.aac.p.m4a", youtubeVideoId: "0hJiMN4Csjw" },
     { titleCN: "まどろみの約束", title: "Madoromi no Yakusoku", anime: "冰菓", artist: "佐藤聪美、茅野爱衣", type: "ED", artistAliases: ["佐藤聡美","茅野愛衣","Satomi Sato","Ai Kayano"] , season: "2012-04", releaseYear: 2012, anilistId: 12189, bangumiId: 27364 },
 
     // ===== 进击的巨人 =====
-    { titleCN: "红莲的弓矢", title: "Guren no Yumiya", anime: "进击的巨人", artist: "Linked Horizon", type: "OP" , season: "2013-04", releaseYear: 2013, anilistId: 16498, bangumiId: 55770 },
-    { titleCN: "The Rumbling", title: "The Rumbling", anime: "进击的巨人 最终季 Part.2", artist: "SiM", type: "OP", animeNative: "Shingeki no Kyojin: The Final Season" , season: "2022-01", releaseYear: 2022, anilistId: 131681, bangumiId: 331752 },
+    { titleCN: "红莲的弓矢", title: "Guren no Yumiya", anime: "进击的巨人", artist: "Linked Horizon", type: "OP" , season: "2013-04", releaseYear: 2013, anilistId: 16498, bangumiId: 55770, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a1/80/18/a18018c5-c9ec-404b-8131-209d9da31e7d/mzaf_16053807441322295049.plus.aac.p.m4a", youtubeVideoId: "AW5_k_Cf4wM" },
+    { titleCN: "The Rumbling", title: "The Rumbling", anime: "进击的巨人 最终季 Part.2", artist: "SiM", type: "OP", animeNative: "Shingeki no Kyojin: The Final Season" , season: "2022-01", releaseYear: 2022, anilistId: 131681, bangumiId: 331752, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/42/81/ee/4281ee26-10b9-b596-0b33-eede676753eb/mzaf_11152246900383586621.plus.aac.p.m4a", youtubeVideoId: "OBqw818mQ1E" },
 
     // ===== 排球少年 =====
     { titleCN: "Imagination", title: "Imagination", anime: "排球少年", artist: "SPYAIR", type: "OP" , season: "2014-04", releaseYear: 2014, anilistId: 20464, bangumiId: 84171 },
@@ -162,11 +162,11 @@ export const SONGS = [
     { titleCN: "unravel", title: "unravel", anime: "东京喰种", artist: "TK from 凛として時雨", type: "OP", animeNative: "東京喰種トーキョーグール", artistAliases: ["TK","Toru Kitajima"] , season: "2014-07", releaseYear: 2014, anilistId: 20605, bangumiId: 93714 },
 
     // ===== 四月是你的谎言 =====
-    { titleCN: "若能绽放光芒", title: "Hikaru Nara", anime: "四月是你的谎言", artist: "Goose house", type: "OP" , season: "2014-10", releaseYear: 2014, anilistId: 20665, bangumiId: 100444 },
+    { titleCN: "若能绽放光芒", title: "Hikaru Nara", anime: "四月是你的谎言", artist: "Goose house", type: "OP" , season: "2014-10", releaseYear: 2014, anilistId: 20665, bangumiId: 100444, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/fd/9e/16/fd9e169b-7019-a4fc-d95d-a56ec3363a50/mzaf_6574835773024971167.plus.aac.p.m4a", youtubeVideoId: "IeJTNN8_jLI" },
     { titleCN: "Orange", title: "Orange", anime: "四月是你的谎言", artist: "7!!", type: "ED" , season: "2014-10", releaseYear: 2014, anilistId: 20665, bangumiId: 100444 },
 
     // ===== 一拳超人 =====
-    { titleCN: "THE HERO !! ～怒れる拳に火をつけろ～", title: "THE HERO !! ~Ikareru Kobushi ni Hi wo Tsukero~", anime: "一拳超人", artist: "JAM Project", type: "OP" , season: "2015-10", releaseYear: 2015, anilistId: 21087, bangumiId: 127563 },
+    { titleCN: "THE HERO !! ～怒れる拳に火をつけろ～", title: "THE HERO !! ~Ikareru Kobushi ni Hi wo Tsukero~", anime: "一拳超人", artist: "JAM Project", type: "OP" , season: "2015-10", releaseYear: 2015, anilistId: 21087, bangumiId: 127563, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/be/75/b8/be75b829-3987-f556-f5c5-cb8f4699d06c/mzaf_11159879018944804710.plus.aac.p.m4a", youtubeVideoId: "QImBolnTVH8" },
     { titleCN: "悲しみたちを抱きしめて", title: "Kanashimi-tachi wo Dakishimete", anime: "一拳超人", artist: "森口博子", type: "ED", artistAliases: ["森口博子","Hiroko Moriguchi"] , season: "2015-10", releaseYear: 2015, anilistId: 21087, bangumiId: 127563 },
 
     // ===== 幻界战线 =====
@@ -182,14 +182,14 @@ export const SONGS = [
     { titleCN: "HYDRA", title: "HYDRA", anime: "OVERLORD 第二季", artist: "MYTH & ROID", type: "ED", animeNative: "オーバーロードII" , season: "2018-01", releaseYear: 2018, anilistId: 98437, bangumiId: 211027 },
 
     // ===== 路人超能100 =====
-    { titleCN: "99", title: "99", anime: "灵能百分百", artist: "MOB CHOIR", type: "OP", animeNative: "モブサイコ100" , season: "2016-07", releaseYear: 2016, anilistId: 21507, bangumiId: 158316 },
+    { titleCN: "99", title: "99", anime: "灵能百分百", artist: "MOB CHOIR", type: "OP", animeNative: "モブサイコ100" , season: "2016-07", releaseYear: 2016, anilistId: 21507, bangumiId: 158316, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1b/a1/cb/1ba1cbd6-6bc4-e674-95d3-2ab9f03e737d/mzaf_13546122307671733777.plus.aac.p.m4a", youtubeVideoId: "pUdaXUUDUew" },
 
     // ===== Re:从零开始的异世界生活 =====
     { titleCN: "STYX HELIX", title: "STYX HELIX", anime: "Re:从零开始的异世界生活", artist: "MYTH & ROID", type: "ED" , season: "2016-04", releaseYear: 2016, anilistId: 21355, bangumiId: 140001 },
-    { titleCN: "Recollect", title: "Recollect", anime: "Re：从零开始的异世界生活 第四季", artist: "铃木木乃美 feat. Ashnikko", type: "OP", animeNative: "Re:ゼロから始める異世界生活 4th season", artistAliases: ["Konomi Suzuki, Ashnikko","鈴木このみ","Konomi Suzuki","Ashnikko"] , season: "2026-04", releaseYear: 2026, anilistId: 189046, bangumiId: 547888 },
+    { titleCN: "Recollect", title: "Recollect", anime: "Re：从零开始的异世界生活 第四季", artist: "铃木木乃美 feat. Ashnikko", type: "OP", animeNative: "Re:ゼロから始める異世界生活 4th season", artistAliases: ["Konomi Suzuki, Ashnikko","鈴木このみ","Konomi Suzuki","Ashnikko"] , season: "2026-04", releaseYear: 2026, anilistId: 189046, bangumiId: 547888, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/75/ba/66/75ba664b-cc8a-3b99-e021-8d29da0c2283/mzaf_14003113199971067721.plus.aac.p.m4a", youtubeVideoId: "VDGG9zi53rQ" },
 
     // ===== 为美好的世界献上祝福 =====
-    { titleCN: "fantastic dreamer", title: "fantastic dreamer", anime: "为美好的世界献上祝福！", artist: "Machico", type: "OP", animeNative: "この素晴らしい世界に祝福を！" , season: "2016-01", releaseYear: 2016, anilistId: 21202, bangumiId: 135275 },
+    { titleCN: "fantastic dreamer", title: "fantastic dreamer", anime: "为美好的世界献上祝福！", artist: "Machico", type: "OP", animeNative: "この素晴らしい世界に祝福を！" , season: "2016-01", releaseYear: 2016, anilistId: 21202, bangumiId: 135275, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/5d/8b/83/5d8b8306-8637-7ce8-a145-e7e8552da514/mzaf_13971659157752381223.plus.aac.p.m4a", youtubeVideoId: "lFLMh-nIgZs" },
     { titleCN: "ちいさな冒険者", title: "Chiisana Boukensha", anime: "为美好的世界献上祝福！", artist: "雨宫天、高桥李依、茅野爱衣", type: "ED", animeNative: "この素晴らしい世界に祝福を！", artistAliases: ["雨宮天","高橋李依","茅野愛衣","Sora Amamiya","Rie Takahashi","Ai Kayano"] , season: "2016-01", releaseYear: 2016, anilistId: 21202, bangumiId: 135275 },
 
     // ===== 我的英雄学院 =====
@@ -238,11 +238,11 @@ export const SONGS = [
     { titleCN: "Sign", title: "Sign", anime: "五等分的新娘", artist: "内田彩", type: "ED", artistAliases: ["Aya Uchida"] , season: "2019-01", releaseYear: 2019, anilistId: 103572, bangumiId: 256114 },
 
     // ===== 辉夜大小姐想让我告白 =====
-    { titleCN: "ラブ・ドラマティック", title: "Love Dramatic", anime: "辉夜大小姐想让我告白～天才们的恋爱头脑战～", artist: "铃木雅之 feat. 伊原六花", type: "OP", animeNative: "かぐや様は告らせたい～天才たちの恋愛頭脳戦～", artistAliases: ["鈴木雅之","Masayuki Suzuki","Rikka Ihara"] , season: "2019-01", releaseYear: 2019, anilistId: 101921, bangumiId: 248175 },
-    { titleCN: "DADDY! DADDY! DO!", title: "DADDY! DADDY! DO!", anime: "辉夜大小姐想让我告白？～天才们的恋爱头脑战～", artist: "铃木雅之 feat. 铃木爱理", type: "OP", animeNative: "かぐや様は告らせたい？～天才たちの恋愛頭脳戦～", artistAliases: ["鈴木雅之","Masayuki Suzuki","鈴木愛理","Airi Suzuki"] , season: "2020-04", releaseYear: 2020, anilistId: 112641, bangumiId: 293049 },
+    { titleCN: "ラブ・ドラマティック", title: "Love Dramatic", anime: "辉夜大小姐想让我告白～天才们的恋爱头脑战～", artist: "铃木雅之 feat. 伊原六花", type: "OP", animeNative: "かぐや様は告らせたい～天才たちの恋愛頭脳戦～", artistAliases: ["鈴木雅之","Masayuki Suzuki","Rikka Ihara"] , season: "2019-01", releaseYear: 2019, anilistId: 101921, bangumiId: 248175, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3f/f1/2e/3ff12e80-6bd9-5aa1-7feb-ea8d1a05cc50/mzaf_560072913551917618.plus.aac.p.m4a" },
+    { titleCN: "DADDY! DADDY! DO!", title: "DADDY! DADDY! DO!", anime: "辉夜大小姐想让我告白？～天才们的恋爱头脑战～", artist: "铃木雅之 feat. 铃木爱理", type: "OP", animeNative: "かぐや様は告らせたい？～天才たちの恋愛頭脳戦～", artistAliases: ["鈴木雅之","Masayuki Suzuki","鈴木愛理","Airi Suzuki"] , season: "2020-04", releaseYear: 2020, anilistId: 112641, bangumiId: 293049, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ac/bd/f5/acbdf525-c931-0d79-a3d5-0d317b8a6879/mzaf_16651129379682975156.plus.aac.p.m4a", youtubeVideoId: "2Od7QCsyqkE" },
 
     // ===== 紫罗兰永恒花园 =====
-    { titleCN: "Sincerely", title: "Sincerely", anime: "紫罗兰永恒花园", artist: "TRUE", type: "OP" , season: "2018-01", releaseYear: 2018, anilistId: 21827, bangumiId: 183878 },
+    { titleCN: "Sincerely", title: "Sincerely", anime: "紫罗兰永恒花园", artist: "TRUE", type: "OP" , season: "2018-01", releaseYear: 2018, anilistId: 21827, bangumiId: 183878, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f8/eb/13/f8eb1358-117f-68ff-eabd-4b2f9a7ea017/mzaf_15224974336282468790.plus.aac.p.m4a", youtubeVideoId: "uwph0dv9E6U" },
     { titleCN: "みちしるべ", title: "Michishirube", anime: "紫罗兰永恒花园", artist: "茅原实里", type: "ED", artistAliases: ["茅原実里","Minori Chihara"] , season: "2018-01", releaseYear: 2018, anilistId: 21827, bangumiId: 183878 },
 
     // ===== 摇曳露营 =====
@@ -252,7 +252,7 @@ export const SONGS = [
     { titleCN: "地球仪", title: "Chikyugi", anime: "你想活出怎样的人生", artist: "米津玄师", type: "ED", animeNative: "君たちはどう生きるか", artistAliases: ["米津玄師","Kenshi Yonezu"] , season: "2023-07", releaseYear: 2023, anilistId: 109979, bangumiId: 228715 },
 
     // ===== 青春猪头少年 =====
-    { titleCN: "君のせい", title: "Kimi no Sei", anime: "青春期笨蛋不做兔女郎学姐的梦", artist: "the peggies", type: "OP", animeNative: "青春ブタ野郎はバニーガール先輩の夢を見ない" , season: "2018-10", releaseYear: 2018, anilistId: 101291, bangumiId: 240038 },
+    { titleCN: "君のせい", title: "Kimi no Sei", anime: "青春期笨蛋不做兔女郎学姐的梦", artist: "the peggies", type: "OP", animeNative: "青春ブタ野郎はバニーガール先輩の夢を見ない" , season: "2018-10", releaseYear: 2018, anilistId: 101291, bangumiId: 240038, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ea/c8/d6/eac8d683-3024-54c9-43b8-20a8c730d272/mzaf_9288006778138851110.plus.aac.p.m4a" },
     { titleCN: "不可思議のカルテ", title: "Fukashigi no Karte", anime: "青春期笨蛋不做兔女郎学姐的梦", artist: "濑户麻沙美、种崎敦美、东山奈央、内田真礼、久保由利香、水濑祈", type: "ED", animeNative: "青春ブタ野郎はバニーガール先輩の夢を見ない", artistAliases: ["瀬戸麻沙美","種﨑敦美","東山奈央","内田真礼","久保ユリカ","水瀬いのり"] , season: "2018-10", releaseYear: 2018, anilistId: 101291, bangumiId: 240038 },
 
     // ===== 天气之子 =====
@@ -271,45 +271,45 @@ export const SONGS = [
     { titleCN: "Daisy", title: "Daisy", anime: "境界的彼方", artist: "STEREO DIVE FOUNDATION", type: "ED" , season: "2013-10", releaseYear: 2013, anilistId: 18153, bangumiId: 49278 },
 
     // ===== 鬼灭之刃 =====
-    { titleCN: "红莲华", title: "Gurenge", anime: "鬼灭之刃", artist: "LiSA", type: "OP" , season: "2019-04", releaseYear: 2019, anilistId: 101922, bangumiId: 245665 },
+    { titleCN: "红莲华", title: "Gurenge", anime: "鬼灭之刃", artist: "LiSA", type: "OP" , season: "2019-04", releaseYear: 2019, anilistId: 101922, bangumiId: 245665, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d7/45/22/d7452274-6107-7ace-420b-1b509d55d067/mzaf_15546458713313472040.plus.aac.p.m4a", youtubeVideoId: "x1FV6IrjZCY" },
     { titleCN: "残酷な夜に輝け", title: "Zankoku na Yoru ni Kagayake", anime: "鬼灭之刃 无限城篇 第一章 猗窝座再袭", artist: "LiSA", type: "ED", animeNative: "劇場版 鬼滅の刃 無限城編 第一章 猗窩座再来" , season: "2025-07", releaseYear: 2025, anilistId: 178788, bangumiId: 501958 },
 
     // ===== 电锯人 =====
-    { titleCN: "KICK BACK", title: "KICK BACK", anime: "电锯人", artist: "米津玄师", type: "OP", artistAliases: ["米津玄師","Kenshi Yonezu"] , season: "2022-10", releaseYear: 2022, anilistId: 127230, bangumiId: 321885 },
+    { titleCN: "KICK BACK", title: "KICK BACK", anime: "电锯人", artist: "米津玄师", type: "OP", artistAliases: ["米津玄師","Kenshi Yonezu"] , season: "2022-10", releaseYear: 2022, anilistId: 127230, bangumiId: 321885, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/86/2d/45/862d4572-805c-3a72-49a4-905a8c327888/mzaf_14805576631717868964.plus.aac.p.m4a", youtubeVideoId: "M2cckDmNLMI" },
     { titleCN: "IRIS OUT", title: "IRIS OUT", anime: "电锯人 蕾塞篇", artist: "米津玄师", type: "OP", animeNative: "劇場版 チェンソーマン レゼ篇", artistAliases: ["米津玄師","Kenshi Yonezu"] , season: "2025-07", releaseYear: 2025, anilistId: 171627, bangumiId: 470660 },
 
     // ===== 咒术回战 =====
-    { titleCN: "廻廻奇譚", title: "Kaikai Kitan", anime: "咒术回战", artist: "Eve", type: "OP" , season: "2020-10", releaseYear: 2020, anilistId: 113415, bangumiId: 294993 },
+    { titleCN: "廻廻奇譚", title: "Kaikai Kitan", anime: "咒术回战", artist: "Eve", type: "OP" , season: "2020-10", releaseYear: 2020, anilistId: 113415, bangumiId: 294993, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/17/47/ca/1747ca2b-1ab8-a43f-35d5-e0d01d9be305/mzaf_17560760129565806208.plus.aac.p.m4a", youtubeVideoId: "1tk1pqwrOys" },
     { titleCN: "AIZO", title: "AIZO", anime: "咒术回战 死灭回游 前篇", artist: "King Gnu", type: "OP", animeNative: "呪術廻戦 死滅回游 前編" , season: "2026-01", releaseYear: 2026, anilistId: 172463, bangumiId: 472741 },
 
     // ===== 物理魔法使马修 =====
     { titleCN: "Bling-Bang-Bang-Born", title: "Bling-Bang-Bang-Born", anime: "物理魔法使马修 第二季", artist: "Creepy Nuts", type: "OP", animeNative: "マッシュル-MASHLE-(第2期)" , season: "2024-01", releaseYear: 2024, anilistId: 166610, bangumiId: 443493 },
 
     // ===== 间谍过家家 =====
-    { titleCN: "Mixed Nuts", title: "Mixed Nuts", anime: "间谍过家家", artist: "Official髭男dism", type: "OP" , season: "2022-04", releaseYear: 2022, anilistId: 140960, bangumiId: 329906 },
+    { titleCN: "Mixed Nuts", title: "Mixed Nuts", anime: "间谍过家家", artist: "Official髭男dism", type: "OP" , season: "2022-04", releaseYear: 2022, anilistId: 140960, bangumiId: 329906, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/35/38/dc/3538dccf-fb77-6a1a-af9f-198aef790aba/mzaf_4391440222308549528.plus.aac.p.m4a", youtubeVideoId: "CbH2F0kXgTY" },
     { titleCN: "喜剧", title: "Kigeki", anime: "间谍过家家", artist: "星野源", type: "ED" , season: "2022-04", releaseYear: 2022, anilistId: 140960, bangumiId: 329906 },
 
     // ===== 推しの子 =====
-    { titleCN: "偶像", title: "Idol", anime: "【我推的孩子】", artist: "YOASOBI", type: "OP", animeNative: "【推しの子】" , season: "2023-04", releaseYear: 2023, anilistId: 150672, bangumiId: 386809 },
+    { titleCN: "偶像", title: "Idol", anime: "【我推的孩子】", artist: "YOASOBI", type: "OP", animeNative: "【推しの子】" , season: "2023-04", releaseYear: 2023, anilistId: 150672, bangumiId: 386809, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f0/db/16/f0db16be-457e-f10f-98b6-f30b11de34e4/mzaf_5189430943078523093.plus.aac.p.m4a", youtubeVideoId: "ZRtdQ81jPUQ" },
     { titleCN: "セレナーデ", title: "Serenade", anime: "【我推的孩子】 第三季", artist: "なとり", type: "ED", animeNative: "【推しの子】第3期", artistAliases: ["natori"] , season: "2026-01", releaseYear: 2026, anilistId: 182587, bangumiId: 517057 },
 
     // ===== 孤独摇滚 =====
-    { titleCN: "青春症候群", title: "Seishun Complex", anime: "孤独摇滚！", artist: "结束乐队", type: "OP", animeNative: "ぼっち・ざ・ろっく！", artistAliases: ["結束バンド","Kessoku Band","纽带乐队"] , season: "2022-10", releaseYear: 2022, anilistId: 130003, bangumiId: 328609 },
+    { titleCN: "青春症候群", title: "Seishun Complex", anime: "孤独摇滚！", artist: "结束乐队", type: "OP", animeNative: "ぼっち・ざ・ろっく！", artistAliases: ["結束バンド","Kessoku Band","纽带乐队"] , season: "2022-10", releaseYear: 2022, anilistId: 130003, bangumiId: 328609, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/10/3d/8a/103d8aa8-a696-60c7-55f8-de6ec4a478e5/mzaf_2506909169539581190.plus.aac.p.m4a" },
     { titleCN: "吉他与孤独与蓝色星球", title: "Guitar to Kodoku to Aoi Hoshi", anime: "孤独摇滚！", artist: "结束乐队", type: "IN", artistAliases: ["結束バンド","Kessoku Band","纽带乐队"] , season: "2022-10", releaseYear: 2022, anilistId: 130003, bangumiId: 328609 },
 
     // ===== 葬送的芙莉莲 =====
-    { titleCN: "勇者", title: "Yuusha", anime: "葬送的芙莉莲", artist: "YOASOBI", type: "OP" , season: "2023-10", releaseYear: 2023, anilistId: 154587, bangumiId: 400602 },
-    { titleCN: "lulu.", title: "lulu.", anime: "葬送的芙莉莲 第二季", artist: "Mrs. GREEN APPLE", type: "OP", animeNative: "葬送のフリーレン 第2期" , season: "2026-01", releaseYear: 2026, anilistId: 182255, bangumiId: 515759 },
+    { titleCN: "勇者", title: "Yuusha", anime: "葬送的芙莉莲", artist: "YOASOBI", type: "OP" , season: "2023-10", releaseYear: 2023, anilistId: 154587, bangumiId: 400602, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/61/86/50/618650a6-af0f-600a-95ef-e1dcfbf00408/mzaf_8571805456869798591.plus.aac.p.m4a", youtubeVideoId: "OIBODIPC_8Y" },
+    { titleCN: "lulu.", title: "lulu.", anime: "葬送的芙莉莲 第二季", artist: "Mrs. GREEN APPLE", type: "OP", animeNative: "葬送のフリーレン 第2期" , season: "2026-01", releaseYear: 2026, anilistId: 182255, bangumiId: 515759, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4d/9f/5f/4d9f5f06-3e20-9ce6-f3e0-fbe4e5fc40a1/mzaf_6745694631041190913.plus.aac.p.m4a", bilibiliVideoId: "BV1FnrFBNEAJ" },
 
     // ===== 铃芽之旅 =====
     { titleCN: "すずめ", title: "Suzume", anime: "铃芽之旅", artist: "RADWIMPS feat. 十明", type: "ED", artistAliases: ["RADWIMPS","十明","Toaka"] , season: "2022-10", releaseYear: 2022, anilistId: 142770, bangumiId: 362577 },
 
     // ===== 莉可丽丝 =====
-    { titleCN: "ALIVE", title: "ALIVE", anime: "莉可丽丝", artist: "ClariS", type: "OP" , season: "2022-07", releaseYear: 2022, anilistId: 143270, bangumiId: 364450 },
+    { titleCN: "ALIVE", title: "ALIVE", anime: "莉可丽丝", artist: "ClariS", type: "OP" , season: "2022-07", releaseYear: 2022, anilistId: 143270, bangumiId: 364450, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a4/bf/96/a4bf9699-fab3-70c1-b8eb-db0cf6fc47c0/mzaf_4845941458663947038.plus.aac.p.m4a", youtubeVideoId: "VxR_BYPG7v4" },
     { titleCN: "花之塔", title: "Hana no Tou", anime: "莉可丽丝", artist: "さユり", type: "ED" , season: "2022-07", releaseYear: 2022, anilistId: 143270, bangumiId: 364450 },
 
     // ===== 无职转生 =====
-    { titleCN: "旅人の唄", title: "Tabibito no Uta", anime: "无职转生", artist: "大原由衣子", type: "OP" , season: "2021-01", releaseYear: 2021, anilistId: 108465, bangumiId: 277554 },
+    { titleCN: "旅人の唄", title: "Tabibito no Uta", anime: "无职转生", artist: "大原由衣子", type: "OP" , season: "2021-01", releaseYear: 2021, anilistId: 108465, bangumiId: 277554, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1c/98/a5/1c98a566-9f88-f32f-8e71-8a899a264998/mzaf_4552679178481835944.plus.aac.p.m4a" },
 
     // ===== 关于我转生变成史莱姆这档事 =====
     { titleCN: "Nameless Story", title: "Nameless Story", anime: "关于我转生变成史莱姆这档事", artist: "寺岛拓笃", type: "OP" , season: "2018-10", releaseYear: 2018, anilistId: 101280, bangumiId: 239816 },
@@ -318,14 +318,14 @@ export const SONGS = [
     { titleCN: "Date A Live", title: "Date A Live", anime: "约会大作战", artist: "sweet ARMS", type: "OP" , season: "2013-04", releaseYear: 2013, anilistId: 15583, bangumiId: 49131 },
 
     // ===== 命运石之门 =====
-    { titleCN: "Hacking to the Gate", title: "Hacking to the Gate", anime: "命运石之门", artist: "いとうかなこ", type: "OP" , season: "2011-04", releaseYear: 2011, anilistId: 9253, bangumiId: 10380 },
+    { titleCN: "Hacking to the Gate", title: "Hacking to the Gate", anime: "命运石之门", artist: "いとうかなこ", type: "OP" , season: "2011-04", releaseYear: 2011, anilistId: 9253, bangumiId: 10380, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/0a/ef/37/0aef37f1-33cf-9709-a915-c6eefbaca10e/mzaf_2439740660429779137.plus.aac.p.m4a" },
     { titleCN: "Fatima", title: "Fatima", anime: "命运石之门 0", artist: "いとうかなこ", type: "OP" , season: "2018-04", releaseYear: 2018, anilistId: 21127, bangumiId: 129807 },
 
     // ===== 死亡笔记 =====
-    { titleCN: "the WORLD", title: "the WORLD", anime: "死亡笔记", artist: "Nightmare", type: "OP" , season: "2006-10", releaseYear: 2006, anilistId: 1535, bangumiId: 1773 },
+    { titleCN: "the WORLD", title: "the WORLD", anime: "死亡笔记", artist: "Nightmare", type: "OP" , season: "2006-10", releaseYear: 2006, anilistId: 1535, bangumiId: 1773, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/62/87/b6/6287b64a-c100-c617-3f7c-c456e3239ec1/mzaf_13555479733014526931.plus.aac.p.m4a", youtubeVideoId: "D7MMMNTQ7H0" },
 
     // ===== 异世界舅舅 =====
-    { titleCN: "story", title: "story", anime: "异世界舅舅", artist: "前岛麻由", type: "OP", artistAliases: ["前島麻由","Mayu Maeshima"] , season: "2022-07", releaseYear: 2022, anilistId: 135806, bangumiId: 339326 },
+    { titleCN: "story", title: "story", anime: "异世界舅舅", artist: "前岛麻由", type: "OP", artistAliases: ["前島麻由","Mayu Maeshima"] , season: "2022-07", releaseYear: 2022, anilistId: 135806, bangumiId: 339326, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/34/d8/d2/34d8d2f3-e45a-07b0-e002-8c2d405ff87d/mzaf_18255762884258432774.plus.aac.p.m4a", youtubeVideoId: "4wwi-wdpeck" },
     { titleCN: "一番星ソノリティ", title: "Ichibanboshi Sonority", anime: "异世界舅舅", artist: "井口裕香", type: "ED", artistAliases: ["Yuka Iguchi"] , season: "2022-07", releaseYear: 2022, anilistId: 135806, bangumiId: 339326 },
 
     // ===== 请问您今天要来点兔子吗 =====
@@ -379,7 +379,7 @@ export const SONGS = [
     { titleCN: "JUST COMMUNICATION", title: "JUST COMMUNICATION", anime: "新机动战记高达W", artist: "TWO-MIX", type: "OP" , season: "1995-04", releaseYear: 1995, anilistId: 90, bangumiId: 2774 },
 
     // ===== 来自深渊 =====
-    { titleCN: "Deep in Abyss", title: "Deep in Abyss", anime: "来自深渊", artist: "富田美忧、伊濑茉莉也", type: "OP", artistAliases: ["富田美憂","伊瀬茉莉也","Miyu Tomita","Mariya Ise"] , season: "2017-07", releaseYear: 2017, anilistId: 97986, bangumiId: 203526 },
+    { titleCN: "Deep in Abyss", title: "Deep in Abyss", anime: "来自深渊", artist: "富田美忧、伊濑茉莉也", type: "OP", artistAliases: ["富田美憂","伊瀬茉莉也","Miyu Tomita","Mariya Ise"] , season: "2017-07", releaseYear: 2017, anilistId: 97986, bangumiId: 203526, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview128/v4/26/c0/8e/26c08e4f-6fca-04b9-ec5b-17578551d682/mzaf_7144199761009996560.plus.aac.p.m4a", youtubeVideoId: "zdv082ZzvxU" },
 
     // ===== 魔法使的新娘 =====
     { titleCN: "Here", title: "Here", anime: "魔法使的新娘", artist: "JUNNA", type: "OP" , season: "2017-10", releaseYear: 2017, anilistId: 98436, bangumiId: 210864 },
@@ -423,7 +423,7 @@ export const SONGS = [
     { titleCN: "Rain", title: "Rain", anime: "言叶之庭", artist: "秦基博", type: "ED" , season: "2013-04", releaseYear: 2013, anilistId: 16782, bangumiId: 58949 },
 
     // ===== 龙与虎 =====
-    { titleCN: "プレパレード", title: "Pre-Parade", anime: "龙与虎", artist: "钉宫理惠、堀江由衣、喜多村英梨", type: "OP", artistAliases: ["釘宮理恵","堀江由衣","喜多村英梨"] , season: "2008-10", releaseYear: 2008, anilistId: 4224, bangumiId: 909 },
+    { titleCN: "プレパレード", title: "Pre-Parade", anime: "龙与虎", artist: "钉宫理惠、堀江由衣、喜多村英梨", type: "OP", artistAliases: ["釘宮理恵","堀江由衣","喜多村英梨"] , season: "2008-10", releaseYear: 2008, anilistId: 4224, bangumiId: 909, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/54/5e/80/545e80ca-b389-f37e-0b80-7e11cb2f5517/mzaf_11455368784385350336.plus.aac.p.m4a", bilibiliVideoId: "BV1jBLXzwEWY", youtubeVideoId: "F0_tR6kZVI4" },
     { titleCN: "silky heart", title: "silky heart", anime: "龙与虎", artist: "堀江由衣", type: "OP" , season: "2008-10", releaseYear: 2008, anilistId: 4224, bangumiId: 909 },
 
     // ===== 我的妹妹不可能那么可爱 =====
@@ -451,7 +451,7 @@ export const SONGS = [
     { titleCN: "ReawakeR", title: "ReawakeR", anime: "我独自升级 第二季", artist: "LiSA feat. Felix (Stray Kids)", type: "OP", artistAliases: ["LiSA","Felix"] , season: "2025-01", releaseYear: 2025, anilistId: 176496, bangumiId: 487630 },
 
     // ===== 迷宫饭 =====
-    { titleCN: "Sleep Walking Orchestra", title: "Sleep Walking Orchestra", anime: "迷宫饭", artist: "BUMP OF CHICKEN", type: "OP" , season: "2024-01", releaseYear: 2024, anilistId: 153518, bangumiId: 395378 },
+    { titleCN: "Sleep Walking Orchestra", title: "Sleep Walking Orchestra", anime: "迷宫饭", artist: "BUMP OF CHICKEN", type: "OP" , season: "2024-01", releaseYear: 2024, anilistId: 153518, bangumiId: 395378, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a8/55/db/a855db7c-762d-67a6-8d1c-9db333893ef9/mzaf_13857001201116124281.plus.aac.p.m4a", youtubeVideoId: "RqooLet7B2Q" },
 
     // ===== 怪兽8号 =====
     { titleCN: "Nobody", title: "Nobody", anime: "怪兽8号", artist: "OneRepublic", type: "ED" , season: "2024-04", releaseYear: 2024, anilistId: 153288, bangumiId: 394623 },
@@ -460,7 +460,7 @@ export const SONGS = [
     { titleCN: "絶対零度", title: "Zettai Reido", anime: "防风少年", artist: "natori", type: "OP", artistAliases: ["なとり"] , season: "2024-04", releaseYear: 2024, anilistId: 163270, bangumiId: 426947 },
 
     // ===== 败犬女主太多了 =====
-    { titleCN: "つよがるガール feat. もっさ", title: "Tsuyogaru Girl", anime: "败犬女主太多了！", artist: "ぼっちぼろまる feat. もっさ", type: "OP" , season: "2024-07", releaseYear: 2024, anilistId: 171457, bangumiId: 464376 },
+    { titleCN: "つよがるガール feat. もっさ", title: "Tsuyogaru Girl", anime: "败犬女主太多了！", artist: "ぼっちぼろまる feat. もっさ", type: "OP" , season: "2024-07", releaseYear: 2024, anilistId: 171457, bangumiId: 464376, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/90/ac/46/90ac466b-91ad-f14b-700a-eb14a413d3e8/mzaf_12574927577020828979.plus.aac.p.m4a", youtubeVideoId: "AuRNbKRVV-Y" },
     { titleCN: "LOVE 2000", title: "LOVE 2000", anime: "败犬女主太多了！", artist: "远野光", type: "ED", artistAliases: ["遠野ひかる","Hikaru Tono"] , season: "2024-07", releaseYear: 2024, anilistId: 171457, bangumiId: 464376 },
 
     // ===== 擅长逃跑的殿下 =====
@@ -468,7 +468,7 @@ export const SONGS = [
     { titleCN: "紙一重", title: "Kamihitoe", anime: "地狱乐", artist: "Uru", type: "ED" , season: "2023-04", releaseYear: 2023, anilistId: 128893, bangumiId: 325808 },
 
     // ===== 但但 =====
-    { titleCN: "オトノケ", title: "Otonoke", anime: "当哒当", artist: "Creepy Nuts", type: "OP" , season: "2024-10", releaseYear: 2024, anilistId: 171018, bangumiId: 467461 },
+    { titleCN: "オトノケ", title: "Otonoke", anime: "当哒当", artist: "Creepy Nuts", type: "OP" , season: "2024-10", releaseYear: 2024, anilistId: 171018, bangumiId: 467461, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/de/3c/55/de3c5508-301a-2aae-a8e6-069a1e2edb04/mzaf_14245211407965810210.plus.aac.p.m4a", youtubeVideoId: "tRwHpyOq4P4" },
     { titleCN: "革命道中 - On The Way", title: "On The Way", anime: "当哒当 第二季", artist: "AiNA THE END", type: "OP" , season: "2025-07", releaseYear: 2025, anilistId: 185660, bangumiId: 529431 },
 
     // ===== 青之箱 =====
@@ -498,7 +498,7 @@ export const SONGS = [
     { titleCN: "ディザイア", title: "Desire", anime: "炎炎消防队 二之章", artist: "PELICAN FANCLUB", type: "ED" , season: "2020-07", releaseYear: 2020, anilistId: 114236, bangumiId: 297342 },
 
     // ===== 更衣人偶坠入爱河 =====
-    { titleCN: "燦々デイズ", title: "Sunsun Days", anime: "更衣人偶坠入爱河", artist: "スピラ・スピカ", type: "OP", artistAliases: ["Spira Spica","spira spica"] , season: "2022-01", releaseYear: 2022, anilistId: 132405, bangumiId: 333158 },
+    { titleCN: "燦々デイズ", title: "Sunsun Days", anime: "更衣人偶坠入爱河", artist: "スピラ・スピカ", type: "OP", artistAliases: ["Spira Spica","spira spica"] , season: "2022-01", releaseYear: 2022, anilistId: 132405, bangumiId: 333158, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e1/7c/da/e17cdad7-f9c5-c968-59f9-493564b53f49/mzaf_6669011580768202399.plus.aac.p.m4a", youtubeVideoId: "8pGN2YEMXHo" },
     { titleCN: "恋ノ行方", title: "Koi no Yukue", anime: "更衣人偶坠入爱河", artist: "赤濑明里", type: "ED", artistAliases: ["あかせあかり","Akari Akase"] , season: "2022-01", releaseYear: 2022, anilistId: 132405, bangumiId: 333158 },
 
     // ===== 夏目友人帐 =====
@@ -539,7 +539,7 @@ export const SONGS = [
     { titleCN: "逆さまの蝶", title: "Sakasama no Chou", anime: "地狱少女", artist: "SNoW", type: "OP" , season: "2005-10", releaseYear: 2005, anilistId: 228, bangumiId: 1260 },
 
     // ===== 游戏人生 =====
-    { titleCN: "This game", title: "This game", anime: "游戏人生", artist: "铃木木乃美", type: "OP" , season: "2014-04", releaseYear: 2014, anilistId: 19815, bangumiId: 79227 },
+    { titleCN: "This game", title: "This game", anime: "游戏人生", artist: "铃木木乃美", type: "OP" , season: "2014-04", releaseYear: 2014, anilistId: 19815, bangumiId: 79227, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/61/62/54/61625485-5b53-4fdb-9e70-85826fefb407/mzaf_7441843611865162609.plus.aac.p.m4a" },
     { titleCN: "THERE IS A REASON", title: "THERE IS A REASON", anime: "游戏人生 ZERO", artist: "铃木木乃美", type: "ED" , season: "2017-07", releaseYear: 2017, anilistId: 21875, bangumiId: 187276 },
 
     // ===== 可塑性记忆 =====
@@ -552,7 +552,7 @@ export const SONGS = [
     { titleCN: "明天，我要去见你", title: "Ashita, Boku wa Kimi ni Ai ni Iku.", anime: "世界第一初恋", artist: "ワカバ", type: "ED" , season: "2011-04", releaseYear: 2011, anilistId: 9926, bangumiId: 10243 },
 
     // ===== GIRLS BAND CRY =====
-    { titleCN: "熙熙攘攘、我们的城市", title: "Zattou, Bokura no Machi", anime: "少女乐队的呐喊", artist: "无刺有刺 (TOGENASHI TOGEARI)", type: "OP", artistAliases: ["トゲナシトゲアリ","TOGENASHI TOGEARI"] , season: "2024-04", releaseYear: 2024, anilistId: 164212, bangumiId: 431767 },
+    { titleCN: "熙熙攘攘、我们的城市", title: "Zattou, Bokura no Machi", anime: "少女乐队的呐喊", artist: "无刺有刺 (TOGENASHI TOGEARI)", type: "OP", artistAliases: ["トゲナシトゲアリ","TOGENASHI TOGEARI"] , season: "2024-04", releaseYear: 2024, anilistId: 164212, bangumiId: 431767, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9b/b3/2b/9bb32b0f-1020-dd15-4ae8-4ec94a81bb7f/mzaf_2326679366905143442.plus.aac.p.m4a", youtubeVideoId: "YDLafQ-Rg-k" },
 
     // ===== 未来都市NO.6 =====
     { titleCN: "六等星之夜", title: "Rokutousei no Yoru", anime: "未来都市NO.6", artist: "Aimer", type: "ED" , season: "2011-07", releaseYear: 2011, anilistId: 10161, bangumiId: 10842 },
@@ -588,7 +588,7 @@ export const SONGS = [
     { titleCN: "Prayer X", title: "Prayer X", anime: "战栗杀机", artist: "King Gnu", type: "ED" , season: "2018-07", releaseYear: 2018, anilistId: 100388, bangumiId: 228350 },
 
     // ===== 异度侵入 =====
-    { titleCN: "Mr. Fixer", title: "Mr. Fixer", anime: "异度侵入", artist: "Sou", type: "OP" , season: "2020-01", releaseYear: 2020, anilistId: 110350, bangumiId: 285776 },
+    { titleCN: "Mr. Fixer", title: "Mr. Fixer", anime: "异度侵入", artist: "Sou", type: "OP" , season: "2020-01", releaseYear: 2020, anilistId: 110350, bangumiId: 285776, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/40/a4/08/40a4087b-4408-aba2-7451-8cbbb959f70f/mzaf_3816300917149775153.plus.aac.p.m4a", youtubeVideoId: "Bd5ptxUujYA" },
 
     // ===== ANNE HAPPY =====
     { titleCN: "みちのチモシーきみのきもち", title: "Michi no Timothy Kimi no Kimochi", anime: "Anne Happy♪", artist: "森永千才", type: "IN" , season: "2016-04", releaseYear: 2016, anilistId: 21238, bangumiId: 138053 },
@@ -627,7 +627,7 @@ export const SONGS = [
     { titleCN: "Plazma", title: "Plazma", anime: "机动战士高达 GQuuuuuuX", artist: "米津玄师", type: "OP", artistAliases: ["米津玄師","Kenshi Yonezu"] , season: "2025-04", releaseYear: 2025, anilistId: 185213, bangumiId: 526816 },
 
     // ===== 金牌得主 =====
-    { titleCN: "BOW AND ARROW", title: "BOW AND ARROW", anime: "金牌得主", artist: "米津玄师", type: "OP", artistAliases: ["米津玄師","Kenshi Yonezu"] , season: "2025-01", releaseYear: 2025, anilistId: 165171, bangumiId: 430699 },
+    { titleCN: "BOW AND ARROW", title: "BOW AND ARROW", anime: "金牌得主", artist: "米津玄师", type: "OP", artistAliases: ["米津玄師","Kenshi Yonezu"] , season: "2025-01", releaseYear: 2025, anilistId: 165171, bangumiId: 430699, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/94/ec/1f/94ec1fc7-1c11-4533-26f6-8ef4a850c8de/mzaf_16063990749607158601.plus.aac.p.m4a", youtubeVideoId: "M-Eyhjkepy0" },
     { titleCN: "Cold Night", title: "Cold Night", anime: "金牌得主 第二季", artist: "HANA", type: "OP", animeNative: "メダリスト 第2期" , season: "2026-01", releaseYear: 2026, anilistId: 189275, bangumiId: 548818 },
 
     // ===== 青之壬生浪 =====
@@ -657,7 +657,7 @@ export const SONGS = [
     { titleCN: "Zero Eclipse", title: "Zero Eclipse", anime: "进击的巨人 第三季", artist: "Laco", type: "IN", animeNative: "進撃の巨人 Season 3", artistAliases: ["澤野弘之"] , season: "2018-07", releaseYear: 2018, anilistId: 99147, bangumiId: 217300 },
     { titleCN: "剪影", title: "シルエット", anime: "火影忍者疾风传", artist: "KANA-BOON", type: "OP", animeNative: "NARUTO -ナルト- 疾風伝" , season: "2007-01", releaseYear: 2007, anilistId: 1735, bangumiId: 2782 },
     { titleCN: "灶门炭治郎之歌", title: "竈門炭治郎のうた", anime: "鬼灭之刃", artist: "椎名豪 feat. 中川奈美", type: "IN", animeNative: "鬼滅の刃", artistAliases: ["椎名豪", "中川奈美", "Go Shiina", "Nami Nakagawa"] , season: "2019-04", releaseYear: 2019, anilistId: 101922, bangumiId: 245665 },
-    { titleCN: "献出心脏！", title: "心臓を捧げよ！", anime: "进击的巨人 第二季", artist: "Linked Horizon", type: "OP", animeNative: "進撃の巨人 Season 2" , season: "2017-04", releaseYear: 2017, anilistId: 20958, bangumiId: 118335 },
+    { titleCN: "献出心脏！", title: "心臓を捧げよ！", anime: "进击的巨人 第二季", artist: "Linked Horizon", type: "OP", animeNative: "進撃の巨人 Season 2" , season: "2017-04", releaseYear: 2017, anilistId: 20958, bangumiId: 118335, itunesPreviewUrl: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/79/07/f9/7907f947-b24b-ab06-6475-40a16a0574d3/mzaf_10430669270296508039.plus.aac.p.m4a", youtubeVideoId: "CID-sYQNCew" },
     { titleCN: "恶魔之子", title: "悪魔の子", anime: "进击的巨人 最终季 Part.2", artist: "樋口爱", type: "ED", animeNative: "進撃の巨人 The Final Season Part 2", artistAliases: ["ヒグチアイ", "Ai Higuchi"] , season: "2022-01", releaseYear: 2022, anilistId: 131681, bangumiId: 331752 },
     { titleCN: "转动命运之轮", title: "運命のルーレット廻して", anime: "名侦探柯南", artist: "ZARD", type: "OP", animeNative: "名探偵コナン" , season: "1996-01", releaseYear: 1996, anilistId: 235, bangumiId: 899 },
     { titleCN: "SPECIALZ", title: "SPECIALZ", anime: "咒术回战 涩谷事变", artist: "King Gnu", type: "OP", animeNative: "呪術廻戦 渋谷事変" , season: "2023-07", releaseYear: 2023, anilistId: 145064, bangumiId: 369304 },

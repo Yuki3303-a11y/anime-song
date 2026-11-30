@@ -1,3 +1,4 @@
+import { animeAnswerKeyFor } from '../quiz-answers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -135,6 +136,7 @@ test('seasonal wrong answers come from the active question pool', () => {
   const start = app.indexOf('function buildWrongOptions(song, guessType) {');
   const end = app.indexOf('function renderOptions(song) {', start);
   const context = {
+    animeAnswerKeyFor,
     SONGS: [{ anime: 'legacy', title: 'old', artist: 'old' }], ANIME_QUESTION_CONTEXT: {},
     gameState: { mode: 'single', activePool: [
       { anime: 'A', title: 'a', artist: 'a' }, { anime: 'B', title: 'b', artist: 'b' },
@@ -154,6 +156,7 @@ test('anime options prefer the same quarter, then closer genres inside the curre
   const question = { anime: 'Question', season: '2026-07' };
   const other = ['Unrelated', 'Similar', 'Same quarter', 'Closest', 'Same quarter', 'Question'].map(anime => ({ anime }));
   const context = {
+    animeAnswerKeyFor,
     SONGS: [], gameState: { mode: 'single', activePool: [question, ...other] },
     shuffle: choices => choices, animeLabel: song => song.anime,
     ANIME_QUESTION_CONTEXT: {
@@ -238,6 +241,7 @@ test('seasonal answer choices are distinct and stay within the selected season',
   const end = app.indexOf('function renderOptions(song) {', start);
   for (const key of ['2026-04', '2026-07']) {
     const context = {
+    animeAnswerKeyFor,
       SONGS: [], ANIME_QUESTION_CONTEXT: {}, gameState: { mode: 'single', activePool: pools[key] },
       shuffle: choices => choices, animeLabel: song => song.animeCN || song.anime
     };

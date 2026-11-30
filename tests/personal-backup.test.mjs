@@ -38,6 +38,10 @@ test('personal backup round-trips records while excluding caches and authenticat
     const target = memoryStore();
     backup.restorePersonalBackup(target, parsed);
     assert.equal(target.getItem('custom_songs_v1'), store.getItem('custom_songs_v1'));
+    assert.equal(Object.hasOwn(document.data, 'fav_songs_v1'), false);
+    const oldDocument = { ...document, data: { ...document.data, fav_songs_v1: JSON.stringify([song]) } };
+    backup.restorePersonalBackup(target, oldDocument);
+    assert.equal(target.getItem('fav_songs_v1'), null);
     assert.deepEqual(JSON.parse(target.getItem('song_source_mix_v1')),
         { legacy: false, seasons: ['2026-01'], imported: true, watched: false });
     assert.equal(target.getItem('selected_song_keys_v1'), null);
@@ -57,6 +61,51 @@ test('malformed or unsupported backup fails before touching existing data', () =
         { ...valid, data: { firebaseLocalStorage: 'secret' } },
         { ...valid, data: { local_audio_checks_v1: '[{"key":"x","status":"oops"}]' } } ]) {
         assert.throws(() => backup.parsePersonalBackup(JSON.stringify(data)));
+    }
+});
+
+test('rejected recordings round-trip verbatim with all three provider identities', () => {
+    const fields = ['A | B "C"', '歌手', '番組', 'OP'];
+    const list = [
+        [...fields, 'youtube', 'QgIQbeRzkkc'],
+        [...fields, 'bilibili', 'BV1xx411c7mD'],
+        [...fields, 'itunes', 'https://audio-ssl.itunes.apple.com/preview.m4a?token=a%7Cb&v=2']
+    ].map(entry => JSON.stringify(entry));
+    const original = JSON.stringify(list);
+    const document = backup.createPersonalBackup(memoryStore({ rejected_audio_v1: original }));
+    const target = memoryStore();
+    backup.restorePersonalBackup(target, backup.parsePersonalBackup(JSON.stringify(document)));
+    assert.equal(target.getItem('rejected_audio_v1'), original);
+    assert.match(backup.describePersonalBackup(document), /已否决音源 3 条/);
+});
+
+test('older backups preserve rejected recordings and explicit empty sections clear them', () => {
+    const original = JSON.stringify([JSON.stringify(['Title', null, 'Anime', '', 'youtube', 'QgIQbeRzkkc'])]);
+    const target = memoryStore({ rejected_audio_v1: original });
+    const document = backup.createPersonalBackup(target);
+    const oldDocument = { ...document, data: { watched_anime_v1: '[]' } };
+    backup.restorePersonalBackup(target, oldDocument);
+    assert.equal(target.getItem('rejected_audio_v1'), original);
+    assert.doesNotMatch(backup.describePersonalBackup(oldDocument), /已否决音源/);
+    for (const empty of ['[]', null]) {
+        target.setItem('rejected_audio_v1', original);
+        backup.restorePersonalBackup(target, { ...document, data: { rejected_audio_v1: empty } });
+        assert.equal(target.getItem('rejected_audio_v1'), empty);
+    }
+});
+
+test('invalid rejected recording keys fail before any settings are restored', () => {
+    const target = memoryStore({ player_volume_v1: '55' });
+    const document = backup.createPersonalBackup(memoryStore());
+    for (const item of [null, 'abc', '[]', ...[
+        ['Title', 'Artist', 'Anime', 'OP', 'other', 'unknown'],
+        ['Title', 'Artist', 'Anime', 'OP', 'itunes', 'javascript:alert(1)'],
+        ['Title', 'Artist', 'Anime', 'OP', 'youtube', ''],
+        ['Title', 'Artist', 'Anime', 'OP', 'bilibili', {}]
+    ].map(entry => JSON.stringify(entry))]) {
+        assert.throws(() => backup.restorePersonalBackup(target, { ...document, data: {
+            player_volume_v1: '20', rejected_audio_v1: JSON.stringify([item]) } }));
+        assert.equal(target.getItem('player_volume_v1'), '55');
     }
 });
 

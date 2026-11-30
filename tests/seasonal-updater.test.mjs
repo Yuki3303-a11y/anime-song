@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentLocalSeason, prepareSeasonForPublish, mergeSeasonData } from '../scripts/season-updater-tools.mjs';
+import { currentLocalSeason, freezeSeasonRanks, prepareSeasonForPublish, mergeSeasonData } from '../scripts/season-updater-tools.mjs';
 import { fetchBangumiRanking, matchBangumiShow } from '../scripts/bangumi-season.mjs';
 import { rankAudioCandidates } from '../audio-selection.mjs';
 
@@ -63,7 +63,7 @@ function candidateFor(key = '2026-10') {
 
 const namesFor = candidate => Object.fromEntries(candidate.selected.map(show => [show.anilistId, `中文番名${show.anilistId}`]));
 const playableFor = candidate => candidate.selected.flatMap(show => show.songs).map(song => ({
-  anilistId: song.anilistId, type: song.type, playable: true, source: 'itunes'
+  anilistId: song.anilistId, type: song.type, playable: true, source: 'itunes', url: 'https://audio-ssl.itunes.apple.com/test.m4a'
 }));
 
 test('one-click season selection uses the local calendar quarter', () => {
@@ -116,4 +116,15 @@ test('merge refuses to overwrite a published quarter or a conflicting cover', ()
   const merged = mergeSeasonData({}, {}, '2026-10', prepared);
   assert.equal(merged.pools['2026-10'].length, 60);
   assert.equal(Object.keys(merged.covers).length, 30);
+});
+
+test('published ranks keep their original positions and gaps for all three presets', () => {
+  const selected = [15, 2, 30].map(rank => ({ rank, bangumiId: rank + 100, anilistId: rank + 200 }));
+  const candidate = { rankSource: 'Bangumi heat (TV)', selected };
+  const positions = freezeSeasonRanks(candidate);
+  assert.equal(positions.length, 15);
+  assert.equal(positions[0], null);
+  assert.deepEqual(positions[1], [102, 202]);
+  assert.deepEqual(positions[14], [115, 215]);
+  assert.throws(() => freezeSeasonRanks({ ...candidate, selected: [...selected, selected[0]] }), /重复/);
 });

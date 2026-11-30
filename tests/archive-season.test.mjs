@@ -28,9 +28,9 @@ test('a smaller quarter can publish several openings only when every recording h
   const songs = ['One', 'Two'].map((title, i) => ({ ...common, title, type: 'OP', themeSequence: i + 1 }));
   const candidate = { season: '2020-01', targetAnime: 30, complete: true,
     selected: [{ anime: 'Work', anilistId: 1, coverUrl: 'https://example.test/cover.jpg', songs }] };
-  const bare = [{ anilistId: 1, type: 'OP', playable: true, source: 'itunes' }];
+  const bare = [{ anilistId: 1, type: 'OP', playable: true, source: 'itunes', url: 'https://audio-ssl.itunes.apple.com/test.m4a' }];
   assert.throws(() => prepareSeasonForPublish(candidate, candidate.season, { 1: '番剧' }, bare), /playable/);
-  const checks = songs.map(song => ({ anilistId: 1, type: 'OP', songTitle: song.title, playable: true, source: 'itunes' }));
+  const checks = songs.map(song => ({ anilistId: 1, type: 'OP', songTitle: song.title, playable: true, source: 'itunes', url: 'https://audio-ssl.itunes.apple.com/test.m4a' }));
   const prepared = prepareSeasonForPublish(candidate, candidate.season, { 1: '番剧' }, checks);
   assert.equal(prepared.songs.length, 2);
   assert.deepEqual(prepared.songs.map(song => song.themeSequence), [1, 2]);

@@ -57,7 +57,6 @@ test('catalog corrections carry old selections and records to the same songs, in
   });
   const unrelated = { key: 'old-replacement', count: 1 };
   assert.equal(history.record(unrelated), unrelated);
-  assert.deepEqual(history.favorite({ ...original, videoId: 'saved' }), { ...first, animeCN: '', videoId: 'saved' });
 });
 
 test('assigning exact anime IDs migrates old follows and canonical recording selections', () => {
@@ -68,7 +67,6 @@ test('assigning exact anime IDs migrates old follows and canonical recording sel
   assert.deepEqual(history.watched(['anime:系列']), ['anilist:1', 'anilist:2']);
   assert.deepEqual(history.selected([trackKey(copy)]), [trackKey(first)]);
   assert.equal(history.record({ key: trackKey(copy), count: 3 }).key, trackKey(first));
-  assert.equal(history.favorite(copy).anime, first.anime);
 });
 
 test('audio status distinguishes verified local playback from a later failure', () => {

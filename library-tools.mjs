@@ -80,11 +80,6 @@ export function createCatalogHistory(legacy, seasonal, previousKeys) {
         record(entry) {
             const song = tracks.get(entry?.key);
             return song ? { ...entry, ...trackDetails(song) } : entry;
-        },
-        favorite(entry) {
-            const song = tracks.get(trackKey(entry));
-            return song ? { ...entry, title: song.title, titleCN: song.titleCN || song.title, anime: song.anime,
-                animeCN: song.animeCN || '', type: song.type, artist: song.artist } : entry;
         }
     };
 }

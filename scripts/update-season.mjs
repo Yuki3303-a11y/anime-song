@@ -8,7 +8,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { audioSearchQueries, rankAudioCandidates } from '../audio-selection.mjs';
-import { currentLocalSeason, mergeSeasonData, prepareSeasonForPublish, seasonAudioKey } from './season-updater-tools.mjs';
+import { currentLocalSeason, freezeSeasonRanks, mergeSeasonData, prepareSeasonForPublish, seasonAudioKey } from './season-updater-tools.mjs';
 import { discoverBangumiSeason } from './bangumi-season.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -397,7 +397,66 @@ async function main() {
   const coversParsed = parseExport(coverSource, 'SEASONAL_COVERS');
   if (Object.hasOwn(poolsParsed, key)) throw new Error(`${key} 已存在于正式曲库，无需更新；为保护已发布曲库，本次未写入任何内容。`);
 
-  const candidateBase = path.join(ROOT, 'candidates', `${key}-bangumi`);
+  const rankPath = path.join(ROOT, 'preset-ranks.js');
+  const rankSource = fs.readFileSync(rankPath, 'utf8');
+  if (Object.hasOwn(parseExport(rankSource, 'PRESET_SEASON_RANKS'), key)) throw new Error(`${key} 已有冻结排名，请检查季度数据。`);
+  const reviewed = process.argv.includes('--publish-reviewed');
+  const candidateBase = path.join(ROOT, 'candidates', `${key}-${reviewed ? 'reviewed' : 'bangumi'}`);
+  const candidate = reviewed ? JSON.parse(fs.readFileSync(`${candidateBase}.json`, 'utf8'))
+    : await reviewSeason(year, season, key, candidateBase);
+  if (!candidate) return; // Link-check mode only.
+  const reportPath = `${candidateBase}.md`;
+  const checks = candidate.audioChecks;
+  const chineseNames = Object.fromEntries(candidate.selected.map(show => [show.anilistId, show.animeCN]));
+  const prepared = prepareSeasonForPublish(candidate, key, chineseNames, checks);
+  const merged = mergeSeasonData(poolsParsed, coversParsed, key, prepared);
+  const poolMatch = poolSource.match(/(export const SEASONAL_POOLS = )(\{[\s\S]*\})(;\s*)$/);
+  const coverMatch = coverSource.match(/(export const SEASONAL_COVERS = )(\{[\s\S]*\})(;\s*)$/);
+  if (!poolMatch || !coverMatch) throw new Error('无法安全定位季度数据块，未发布。');
+  const nextPoolSource = `${poolMatch[1]}${JSON.stringify(merged.pools, null, 2)}${poolMatch[3]}`;
+  const nextCoverSource = `${coverMatch[1]}${JSON.stringify(merged.covers, null, 4)}${coverMatch[3]}`;
+  const positions = freezeSeasonRanks(candidate);
+  const nextRankSource = rankSource.replace(/\s*};\s*$/, `,\n    "${key}": ${JSON.stringify(positions)}\n};\n`);
+  if (nextRankSource === rankSource) throw new Error('无法安全写入热度预设。');
+  const appPath = path.join(ROOT, 'app.js');
+  const indexPath = path.join(ROOT, 'index.html');
+  const appSource = fs.readFileSync(appPath, 'utf8');
+  const indexSource = fs.readFileSync(indexPath, 'utf8');
+  const bump = (source, pattern) => source.replace(pattern, (_, prefix, version) => prefix + (Number(version) + 1));
+  const updates = [
+    [poolPath, poolSource, nextPoolSource],
+    [coverPath, coverSource, nextCoverSource],
+    [rankPath, rankSource, nextRankSource],
+    [appPath, appSource, bump(appSource, /((?:songs|seasonal-pools|seasonal-covers|preset-ranks)\.js\?v=)(\d+)/g)],
+    [indexPath, indexSource, bump(indexSource, /((?:app\.js|style\.css)\?v=)(\d+)/g)]
+  ];
+  if (updates.some(([file, before]) => fs.readFileSync(file, 'utf8') !== before))
+    throw new Error('曲库文件在复核期间有改动，请重新运行后发布。');
+
+  console.log('\n[3/3] 暂存曲库，运行完整测试和校验…');
+  const written = [];
+  try {
+    for (const [file, before, after] of updates) {
+      writeAtomic(file, after);
+      written.push([file, before]);
+    }
+    const testStatus = runNpm(['test']);
+    const validateStatus = runNpm(['run', 'validate']);
+    if (testStatus !== 0 || validateStatus !== 0) {
+      throw new Error(`发布校验失败（npm test=${testStatus}, npm run validate=${validateStatus}）。`);
+    }
+  } catch (error) {
+    for (const [file, before] of written.reverse()) writeAtomic(file, before);
+    throw error;
+  }
+
+  console.log(`\n✅ ${key} 已加入本地季度曲库：${candidate.selected.length} 部番剧、${prepared.songs.length} 首歌曲。`);
+  fs.appendFileSync(reportPath, '\n已发布到本地。npm test 和 npm run validate 均通过。\n');
+  console.log('刷新 http://127.0.0.1:8080/ 查看新季度。');
+  console.log('本脚本只更新本地文件，不会提交或推送到 GitHub/Vercel。');
+}
+
+async function reviewSeason(year, season, key, candidateBase) {
   fs.mkdirSync(path.dirname(candidateBase), { recursive: true });
   const candidatePath = `${candidateBase}.json`;
   console.log(`[${key}] 读取复核进度或查询 Bangumi 当季 TV 热度榜…`);
@@ -555,49 +614,7 @@ async function main() {
     input.close();
   }
 
-  const chineseNames = Object.fromEntries(candidate.selected.map(show => [show.anilistId, show.animeCN]));
-  const prepared = prepareSeasonForPublish(candidate, key, chineseNames, checks);
-  const merged = mergeSeasonData(poolsParsed, coversParsed, key, prepared);
-  const poolMatch = poolSource.match(/(export const SEASONAL_POOLS = )(\{[\s\S]*\})(;\s*)$/);
-  const coverMatch = coverSource.match(/(export const SEASONAL_COVERS = )(\{[\s\S]*\})(;\s*)$/);
-  if (!poolMatch || !coverMatch) throw new Error('无法安全定位季度数据块，未发布。');
-  const nextPoolSource = `${poolMatch[1]}${JSON.stringify(merged.pools, null, 2)}${poolMatch[3]}`;
-  const nextCoverSource = `${coverMatch[1]}${JSON.stringify(merged.covers, null, 4)}${coverMatch[3]}`;
-  const appPath = path.join(ROOT, 'app.js');
-  const indexPath = path.join(ROOT, 'index.html');
-  const appSource = fs.readFileSync(appPath, 'utf8');
-  const indexSource = fs.readFileSync(indexPath, 'utf8');
-  const bump = (source, pattern) => source.replace(pattern, (_, prefix, version) => prefix + (Number(version) + 1));
-  const updates = [
-    [poolPath, poolSource, nextPoolSource],
-    [coverPath, coverSource, nextCoverSource],
-    [appPath, appSource, bump(appSource, /((?:songs|seasonal-pools|seasonal-covers)\.js\?v=)(\d+)/g)],
-    [indexPath, indexSource, bump(indexSource, /((?:app\.js|style\.css)\?v=)(\d+)/g)]
-  ];
-  if (updates.some(([file, before]) => fs.readFileSync(file, 'utf8') !== before))
-    throw new Error('曲库文件在复核期间有改动，请重新运行后发布。');
-
-  console.log('\n[3/3] 暂存曲库，运行完整测试和校验…');
-  const written = [];
-  try {
-    for (const [file, before, after] of updates) {
-      writeAtomic(file, after);
-      written.push([file, before]);
-    }
-    const testStatus = runNpm(['test']);
-    const validateStatus = runNpm(['run', 'validate']);
-    if (testStatus !== 0 || validateStatus !== 0) {
-      throw new Error(`发布校验失败（npm test=${testStatus}, npm run validate=${validateStatus}）。`);
-    }
-  } catch (error) {
-    for (const [file, before] of written.reverse()) writeAtomic(file, before);
-    throw error;
-  }
-
-  console.log(`\n✅ ${key} 已加入本地季度曲库：${candidate.selected.length} 部番剧、${prepared.songs.length} 首歌曲。`);
-  fs.appendFileSync(reportPath, '\n已发布到本地。npm test 和 npm run validate 均通过。\n');
-  console.log('刷新 http://127.0.0.1:8080/ 查看新季度。');
-  console.log('本脚本只更新本地文件，不会提交或推送到 GitHub/Vercel。');
+  return candidate;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

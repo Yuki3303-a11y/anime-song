@@ -2,14 +2,14 @@
 const FORMAT = 'anime-song-personal-backup';
 const MAX_BYTES = 5 * 1024 * 1024;
 const listLimits = {
-    custom_songs_v1: 3000, fav_songs_v1: 3000, watched_anime_v1: 3000,
-    local_audio_checks_v1: 500,
+    custom_songs_v1: 3000, watched_anime_v1: 3000,
+    local_audio_checks_v1: 500, rejected_audio_v1: Infinity, // The app retains all rejections within the snapshot size limit.
     song_feedback_v1: 100, played_games_v1: 5, aq_rec: 50
 };
 const otherKeys = ['song_source_mix_v1', 'song_source_mode_v1', 'watched_only_v1',
     'audio_source_pref_v1', 'player_volume_v1', 'game_settings_v1'];
 const keys = [...Object.keys(listLimits), ...otherKeys];
-const legacyListLimits = { selected_song_keys_v1: 6000, mistake_book_v1: 200 };
+const legacyListLimits = { fav_songs_v1: 3000, selected_song_keys_v1: 6000, mistake_book_v1: 200 };
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string' && value.length <= 2000;
 const validSong = value => object(value) && text(value.title) && value.title.trim() && text(value.anime) && value.anime.trim();
@@ -53,6 +53,18 @@ function validSetting(key, value) {
 
 function validListItem(key, value) {
     if (key === 'watched_anime_v1' || key === 'selected_song_keys_v1') return text(value);
+    if (key === 'rejected_audio_v1') {
+        if (typeof value !== 'string') return false;
+        let entry;
+        try { entry = JSON.parse(value); } catch { return false; }
+        if (!Array.isArray(entry) || entry.length !== 6 || JSON.stringify(entry) !== value) return false;
+        const [title, artist, anime, type, source, id] = entry;
+        if (!text(title) || !title.trim() || (artist !== null && !text(artist)) ||
+            !text(anime) || !anime.trim() || !text(type) || typeof id !== 'string') return false;
+        if (source === 'youtube') return /^[\w-]{11}$/.test(id);
+        if (source === 'bilibili') return /^BV[\w]{10}$/.test(id);
+        return source === 'itunes' && https(id);
+    }
     if (key === 'custom_songs_v1' || key === 'fav_songs_v1') {
         if (!validSong(value) || !['titleCN', 'artist', 'animeCN', 'animeNative', 'coverImage', 'origin'].every(field => value[field] === undefined || text(value[field])) ||
             value.type !== undefined && !['OP', 'ED', 'IN'].includes(value.type)) return false;
@@ -109,7 +121,7 @@ export function restorePersonalBackup(storage, document) {
     const written = [];
     try {
         for (const [key, value] of Object.entries(data)) {
-            if (key === 'mistake_book_v1') continue; // Retired data is accepted from old backups but never restored.
+            if (key === 'mistake_book_v1' || key === 'fav_songs_v1') continue; // Retired data is accepted from old backups but never restored.
             if (value === null) storage.removeItem(key);
             else storage.setItem(key, value);
             written.push(key);
@@ -126,5 +138,6 @@ export function restorePersonalBackup(storage, document) {
 
 export function describePersonalBackup(document) {
     const count = key => JSON.parse(document.data[key] || '[]').length;
-    return `导入歌曲 ${count('custom_songs_v1')} 首 · 收藏 ${count('fav_songs_v1')} 首 · 追番 ${count('watched_anime_v1')} 部`;
+    const rejected = Object.hasOwn(document.data, 'rejected_audio_v1') ? ` · 已否决音源 ${count('rejected_audio_v1')} 条` : '';
+    return `导入歌曲 ${count('custom_songs_v1')} 首 · 追番 ${count('watched_anime_v1')} 部${rejected}`;
 }

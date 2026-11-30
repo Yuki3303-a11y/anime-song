@@ -29,7 +29,7 @@ Then open `http://localhost:8080`. Always test locally before pushing to GitHub 
 - `historical-ranks.js` — Bangumi annual/early TV heat order for historical browsing. Targets are 60 distinct anime per year (2011–2019) and 100 distinct anime through 2010, never 60/100 songs. Multiple OP/ED tracks do not increase the anime count. Preserve existing works outside the ranking.
 - `library-presets.mjs` / `preset-ranks.js` — Three frozen popularity presets, stored as source `preset:beginner`, `preset:regular`, `preset:expert`. Applying a preset clears type/watched-only filters but preserves question count and saved follows/imports/mix. Keep original song references. Per-song selection and mistake-book UI/runtime were removed in v72; old selections migrate once to follows and old backups remain readable.
 - `style.css` — All styles. CSS custom properties for theming. Note: `.container` must NOT use `overflow: hidden` (causes invisible text in inputs).
-- `index_75323.json` — Pre-fetched Bangumi index #75323 (108 anime). Format: `{ total, items: [{ id, name, name_cn, date }] }`. The import flow checks for `index_{id}.json` first before trying proxy.
+- `index_75323.json` — Pre-fetched Bangumi index #75323 (108 anime). Format: `{ total, items: [{ id, name, name_cn, date }] }`. Only this index has a bundled snapshot; public indexes use the official API.
 
 ## Input Field Critical Bug
 
@@ -39,13 +39,13 @@ Then open `http://localhost:8080`. Always test locally before pushing to GitHub 
 
 ## Key Systems
 
-**Audio:** iTunes Search API (`country=JP`) with `artist + title` query. Preview URLs cached via `MemCache` (in-memory wrapper over localStorage, key: `audio_cache_v3`). Cache key is `${title}|${anime}`. 5s timeout per request. Falls back through additional iTunes searches, then YouTube Data API, then B站 (via Vercel or local proxy). Audio source preference stored in `audio_source_pref_v1` localStorage key (`null` / `'bilibili-first'` / `'bilibili-only'`).
+**Audio:** The quiz and library preview share fetchAudio. Confirmed Apple previews and video IDs are stored on the song. The smart resolver ranks iTunes, YouTube and Bilibili candidates; restricted modes are itunes-youtube and bilibili-only. Resolved results use a session Map keyed by song, artist, anime, theme and source preference. Playback failures can select a backup. User-rejected recordings are stored in rejected_audio_v1 and travel with personal backups. See README for the actual timing and fallback rules.
 
 **Multiplayer:** Firebase Firestore (project: `animequiz-a16c1`). Anonymous auth. Rooms at `artifacts/{projectId}/public/data/rooms/{roomId}`. Real-time sync via `onSnapshot`.
 
 **Anime metadata:** AniList GraphQL API (`https://graphql.anilist.co`) for cover images and romaji titles. Cached in `MemCache` (`anime_detail_cache_v1`).
 
-**Bangumi links:** Bangumi API (`https://api.bgm.tv/search/subject/anime`) with CORS support. Also used: `https://api.bgm.tv/v0/indices/{id}/subjects` for index import (no CORS, requires proxy).
+**Bangumi links:** Bangumi API (`https://api.bgm.tv/search/subject/anime`) with CORS support. Also used: `https://api.bgm.tv/v0/indices/{id}/subjects` for index import (supports direct cross-origin reads).
 
 **Filters (in Settings modal):**
 - `filterState.years` — Set-based multi-select
@@ -70,17 +70,15 @@ Then open `http://localhost:8080`. Always test locally before pushing to GitHub 
 
 **Custom Song Library:**
 - Stored in localStorage (`custom_songs_v1`)
-- Import via Bangumi index: checks `index_{id}.json` locally, falls back to CORS proxy (`cors-anywhere.fly.dev`) → API, then HTML parsing
+- Import via Bangumi index: accepts a public directory ID or URL and reads anime subjects from the Bangumi API
 - Import from JSON file: `importCustomSongsFile(file)`
 - Export to JSON: `exportCustomSongs()`
 - Each song: `{ title, titleCN, anime, artist, year, type }`
 
 **Bangumi Index Import:**
-1. Check local `index_{id}.json` file (fetched from same origin, no CORS issue)
-2. If not found, try CORS proxy → Bangumi v0 API
-3. Fallback: CORS proxy → parse Bangumi index HTML page
-4. Filter to `type === 2` (anime only)
-5. For each anime: get romaji title from AniList, search iTunes, add up to 2 songs
+1. For 75323 only, prefer the bundled snapshot. Otherwise read the official index subjects API with `type=2`, advancing by the returned row count.
+2. Reuse published OP/ED tracks with the exact Bangumi subject ID. For other anime, use AniList and iTunes (up to 5 search matches).
+3. Save new tracks to the personal library and show counts.
 
 **Bilibili (B站) Audio Source:**
 - Node proxy (`bili-proxy.mjs`, zero deps, Node built-ins only) — listens on 127.0.0.1:8765
