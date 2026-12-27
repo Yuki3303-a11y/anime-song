@@ -1,6 +1,6 @@
 import { animeAnswerKeyFor } from './quiz-answers.mjs?v=1';
 import { parseIndexId, fetchBangumiIndex } from './bangumi-index.mjs?v=1';
-import { SONGS, PK_SONGS } from './songs.js?v=86';
+import { SONGS, PK_SONGS } from './songs.js?v=87';
 import { SEASONAL_POOLS } from './seasonal-pools.js?v=48';
 import { SEASONAL_COVERS } from './seasonal-covers.js?v=6';
 import { LEGACY_COVERS } from './legacy-covers.js?v=1';
@@ -1885,18 +1885,32 @@ function notify(text) {
 }
 
 // =====================================================================
-// PK retry helper — 3 attempts, 1s fixed backoff, network-only retry
+// PK retries are for transient failures only.
 // =====================================================================
+function pkDenied(error) {
+    return /permission[_ -]denied/i.test(error?.code || error?.message || '');
+}
+
+function reportPKError(action, error) {
+    console.warn('[PK]', action, error);
+    if (pkDenied(error)) {
+        notify(action === '加入房间' ? '房间已满、已过期或无权加入，请向房主确认房间号' :
+            action + '被拒绝，请联系站长检查联机数据库权限');
+    } else {
+        notify(action + '失败，请检查网络后重试');
+    }
+}
+
 async function retryPK(fn, label) {
     for (let i = 0; i < PK_RETRY_COUNT; i++) {
         try {
             return await fn();
         } catch (e) {
-            console.error(`[PK] ${label} attempt ${i + 1}:`, e);
-            if (i < 2) await new Promise(r => setTimeout(r, PK_RETRY_DELAY));
+            if (pkDenied(e) || i + 1 === PK_RETRY_COUNT || !/network|disconnect|unavailable|timeout/i.test(e.code || e.message)) throw e;
+            console.warn(`[PK] ${label} attempt ${i + 1}:`, e);
+            await new Promise(r => setTimeout(r, PK_RETRY_DELAY));
         }
     }
-    throw new Error('NetworkError');
 }
 
 // =====================================================================
@@ -2009,7 +2023,11 @@ function showView(viewName) {
         clearQuizMediaTimeout();
     }
     if (viewName !== 'library') stopLibraryPreview();
-    if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+    if (viewName !== 'game' || gameState.mode !== 'pk') {
+        roomUnsub?.();
+        roomUnsub = null;
+        if (viewName !== 'room') roomId = null;
+    }
     stopFullPlayer();
     stopQuizYT();
     if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
@@ -2024,7 +2042,10 @@ function showView(viewName) {
     if (target) target.classList.remove('hidden');
     if (viewName === 'leaderboard') renderLeaderboard();
     if (viewName === 'library') renderLibrary();
-    if (viewName === 'lobby') connectFirebase();
+    if (viewName === 'lobby') {
+        gameState.mode = 'single';
+        connectFirebase();
+    }
     if (viewName === 'menu') updateHomeHero(undefined, true);
 }
 
@@ -2076,12 +2097,26 @@ function startMode(mode, sourceSongs = null, poolName = '') {
 // PK Mode
 // =====================================================================
 let pkBusy = false;
-async function pkCreate() {
+async function withLobby(action, task) {
     if (pkBusy) return;
-    if (!user) { connectFirebase(); notify('正在连接服务器，请稍等…'); return; }
-    if (!navigator.onLine) { notify('呜喵~ 当前没有网络连接呢...请检查一下网络吧'); return; }
+    if (!navigator.onLine) { notify('当前没有网络连接，请联网后重试'); return; }
+    const lobby = $('v-lobby');
+    const buttons = lobby.querySelectorAll('[data-action^="pk"]');
     pkBusy = true;
+    buttons.forEach(button => { button.disabled = true; });
     try {
+        if (!user && !await connectFirebase()) { notify('联机登录失败，请检查网络后重试'); return; }
+        if (!lobby.classList.contains('hidden')) await task();
+    } catch (error) {
+        reportPKError(action, error);
+    } finally {
+        pkBusy = false;
+        buttons.forEach(button => { button.disabled = false; });
+    }
+}
+
+async function pkCreate() {
+    return withLobby('创建房间', async () => {
         const questions = buildPlaylist(SONGS, 10).map(s => PK_SONGS.indexOf(s));
         let created = false;
         for (let attempt = 0; attempt < 10 && !created; attempt++) {
@@ -2096,40 +2131,34 @@ async function pkCreate() {
                     scores: { [user.uid]: 0 },
                     questions,
                 };
-            }, { applyLocally: false }), 'pkCreate');
+            }, { applyLocally: false }), 'pkCreate').catch(error => {
+                // A full room is private. Try a different number once on a denied collision.
+                if (attempt === 0 && pkDenied(error)) return { committed: false };
+                throw error;
+            });
             if (result.committed) {
-                roomId = rid;
                 enterRoom(rid);
                 created = true;
             }
         }
         if (!created) notify('房间号暂时不足，请再试一次');
-    } catch (e) {
-        console.error('[PK] pkCreate:', e);
-        notify('呜喵~ 网络连接超时了...请检查网络后再试一次吧');
-    } finally {
-        pkBusy = false;
-    }
+    });
 }
 
 async function pkJoin() {
-    if (pkBusy) return;
-    if (!user) { connectFirebase(); notify('正在连接服务器，请稍等…'); return; }
-    if (!navigator.onLine) { notify('呜喵~ 当前没有网络连接呢...请检查一下网络吧'); return; }
     const rid = $('roomIdInput').value.trim();
-    if (rid.length !== 4 || !/^\d{4}$/.test(rid)) { notify('喵~ 请输入4位数字房间号哦'); return; }
-    pkBusy = true;
-    try {
+    if (!/^[1-9]\d{3}$/.test(rid)) { notify('请输入有效的4位数字房间号'); return; }
+    return withLobby('加入房间', async () => {
         const snap = await retryPK(() => get(ref(db, 'rooms/' + rid)), 'pkJoin.getDoc');
-        if (!snap.exists()) { notify('呜喵~ 房间号不存在或已过期了...'); pkBusy = false; return; }
+        if (!snap.exists()) { notify('房间号不存在或已过期'); return; }
         const d = snap.val();
-        if (d.status !== 'waiting' && d.guest !== user.uid) {
-            notify('喵呜~ 这个房间已经满了...试试其他房间吧');
-            pkBusy = false; return;
-        }
+        if (d.host === user.uid) { notify('你是房主，请让好友在另一台设备上加入'); return; }
+        if (d.status !== 'waiting' || (d.guest && d.guest !== user.uid)) { notify('房间已满或已开局'); return; }
         if (!d.guest) {
             const result = await retryPK(() => runTransaction(ref(db, 'rooms/' + rid), current => {
-                if (!current || current.status !== 'waiting' || (current.guest && current.guest !== user.uid)) return;
+                // get() does not guarantee a populated transaction cache on the first call.
+                current ??= d;
+                if (current.status !== 'waiting' || current.host !== d.host || current.guest) return;
                 return {
                     ...current,
                     guest: user.uid,
@@ -2141,14 +2170,8 @@ async function pkJoin() {
                 return;
             }
         }
-        roomId = rid;
         enterRoom(rid);
-    } catch (e) {
-        console.error('[PK] pkJoin:', e);
-        notify('呜喵~ 网络连接超时了...请检查网络后再试一次吧');
-    } finally {
-        pkBusy = false;
-    }
+    });
 }
 
 function pkShare() {
@@ -2174,20 +2197,28 @@ async function pkStart() {
         }, { applyLocally: false });
         if (!result.committed) notify('房间状态已变化，请刷新后重试');
     } catch (e) {
-        console.error('[PK] pkStart:', e);
-        notify('开始对战失败，请检查网络后重试');
+        reportPKError('开始对战', e);
     }
 }
 
 function enterRoom(rid) {
+    if ($('v-lobby').classList.contains('hidden')) return;
+    roomId = rid;
     showView('room');
     $('roomIdDisplay').textContent = rid;
+    const p2 = $('p2Card');
+    const btn = $('btnStartPk');
+    p2.classList.remove('active');
+    p2.classList.add('waiting');
+    p2.querySelector('.player-avatar').textContent = '?';
+    p2.querySelector('.player-name').textContent = '等待加入...';
+    btn.disabled = true;
+    btn.className = 'btn btn-secondary';
+    btn.textContent = '等待对手加入...';
     const roomRef = ref(db, 'rooms/' + rid);
     roomUnsub = onValue(roomRef, snap => {
-        if (!snap.exists()) return;
+        if (rid !== roomId || !snap.exists()) return;
         const d = snap.val();
-        const p2 = $('p2Card');
-        const btn = $('btnStartPk');
         if (d.guest) {
             p2.classList.remove('waiting');
             p2.classList.add('active');
@@ -2205,12 +2236,17 @@ function enterRoom(rid) {
         if (d.status === 'playing' && gameState.mode !== 'pk') {
             const playlist = Array.isArray(d.questions)
                 ? d.questions.map(i => Number.isInteger(i) ? PK_SONGS[i] : null) : [];
-            if (!playlist.length || playlist.some(song => !song)) {
+            if (playlist.length !== 10 || !Array.from(playlist).every(Boolean)) {
                 notify('房间题库已更新，请重新创建房间');
                 showView('lobby');
                 return;
             }
             gameState.mode = 'pk';
+            gameState.gameMode = 'anime';
+            gameState.pkFinished = false;
+            gameState.opponentFinished = false;
+            $('myScoreText').textContent = '0';
+            $('opScoreText').textContent = '0';
             gameState.score = 0;
             gameState.opponentScore = 0;
             gameState.questionIndex = 0;
@@ -2225,19 +2261,19 @@ function enterRoom(rid) {
             $('songInfo').classList.remove('show');
             $('totalQ').textContent = gameState.playlist.length;
             showView('game');
-            // Re-subscribe for score sync (showView unsubscribed the room listener)
-            if (roomUnsub) roomUnsub();
-            roomUnsub = onValue(ref(db, 'rooms/' + roomId), scoreSnap => {
-                if (!scoreSnap.exists()) return;
-                const sd = scoreSnap.val();
-                if (sd.scores) {
-                    const opId = sd.host === user.uid ? sd.guest : sd.host;
-                    gameState.opponentScore = sd.scores[opId] || 0;
-                    $('opScoreText').textContent = gameState.opponentScore;
-                }
-            });
             loadQuestion();
         }
+        if (d.status === 'playing') {
+            const opId = d.host === user.uid ? d.guest : d.host;
+            gameState.opponentScore = d.scores?.[opId] || 0;
+            gameState.opponentFinished = !!d.finished?.[opId];
+            $('opScoreText').textContent = gameState.opponentScore;
+            if (gameState.pkFinished) renderPKResult();
+        }
+    }, error => {
+        if (rid !== roomId) return;
+        showView('lobby');
+        reportPKError('同步房间', error);
     });
 }
 
@@ -3043,7 +3079,7 @@ function handleAnswer(btn, selected) {
         if (gameState.mode === 'pk' && roomId) {
             update(ref(db, 'rooms/' + roomId), {
                 [`scores/${user.uid}`]: gameState.score
-            });
+            }).catch(error => reportPKError('同步分数', error));
         }
     } else {
         beep(200, 0.3, 'sawtooth');
@@ -3249,19 +3285,29 @@ $('volSlider').oninput = e => { setPlayerVolume(e.target.value); };
 // =====================================================================
 // Game End
 // =====================================================================
+function renderPKResult() {
+    const win = gameState.score > gameState.opponentScore;
+    const draw = gameState.score === gameState.opponentScore;
+    const done = gameState.opponentFinished;
+    $('endEmoji').textContent = !done ? '⏳' : win ? '👑' : draw ? '🤝' : '💀';
+    $('endTitle').textContent = !done ? '等待对手完成' : win ? '你赢了！' : draw ? '平局' : '你输了...';
+    $('endScore').textContent = `${gameState.score} : ${gameState.opponentScore}`;
+    $('endDesc').textContent = !done ? '对手答完后会自动结算，也可以直接返回主页。' : win ? '二次元之神就是你！' : '再接再厉！';
+    if (done && win) spawnCelebration();
+}
+
 function endGame() {
     gameState.audioPrefetch?.cancel(true);
     $('endModal').classList.add('show');
     const answeredTotal = gameState.answerHistory.length;
 
     if (gameState.mode === 'pk') {
-        const win = gameState.score > gameState.opponentScore;
-        const draw = gameState.score === gameState.opponentScore;
-        $('endEmoji').textContent = win ? '👑' : draw ? '🤝' : '💀';
-        $('endTitle').textContent = win ? '你赢了！' : draw ? '平局' : '你输了...';
-        $('endScore').textContent = `${gameState.score} : ${gameState.opponentScore}`;
-        $('endDesc').textContent = win ? '二次元之神就是你！' : '再接再厉！';
-        if (win) spawnCelebration();
+        gameState.pkFinished = true;
+        update(ref(db, 'rooms/' + roomId), {
+            [`scores/${user.uid}`]: gameState.score,
+            [`finished/${user.uid}`]: true
+        }).catch(error => reportPKError('同步结算', error));
+        renderPKResult();
     } else {
         const total = answeredTotal;
         const pct = total > 0 ? gameState.correctCount / total * 100 : 0;

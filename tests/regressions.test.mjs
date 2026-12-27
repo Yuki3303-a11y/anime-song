@@ -246,6 +246,38 @@ test('Vercel resolves compact MP4 when the DASH response has no usable audio', a
   assert.equal(res.body.duration, 91);
 });
 
+test('PK preserves a permission error without retrying the same request', async () => {
+  const start = appSource.indexOf('function pkDenied(');
+  const end = appSource.indexOf('function spawnSparkles(', start);
+  const context = vm.createContext({ PK_RETRY_COUNT: 3, PK_RETRY_DELAY: 0, setTimeout, console });
+  vm.runInContext(appSource.slice(start, end), context);
+  const denial = new Error('permission_denied');
+  let attempts = 0;
+  await assert.rejects(context.retryPK(async () => { attempts++; throw denial; }, 'join'), e => e === denial);
+  assert.equal(attempts, 1);
+});
+
+test('PK first click waits for login, ignores duplicate clicks and releases lobby buttons', async () => {
+  const start = appSource.indexOf('let pkBusy = false;');
+  const end = appSource.indexOf('async function pkCreate()', start);
+  const button = {};
+  const lobby = { querySelectorAll: () => [button], classList: { contains: () => false } };
+  let complete;
+  const login = new Promise(resolve => { complete = resolve; });
+  const context = vm.createContext({ user: null, navigator: { onLine: true }, $: () => lobby, connectFirebase: () => login });
+  vm.runInContext(appSource.slice(start, end), context);
+  let attempts = 0;
+  const create = () => context.withLobby('create', () => { attempts++; });
+  const first = create();
+  await create();
+  assert.equal(attempts, 0);
+  assert.equal(button.disabled, true);
+  complete(true);
+  await first;
+  assert.equal(attempts, 1);
+  assert.equal(button.disabled, false);
+});
+
 test('PK room creation does not overwrite an existing four-digit room', async () => {
   const start = appSource.indexOf('let pkBusy = false;');
   const end = appSource.indexOf('async function pkJoin() {', start);
@@ -256,6 +288,7 @@ test('PK room creation does not overwrite an existing four-digit room', async ()
   const songs = [{ title: 'song' }];
   const context = {
     user: { uid: 'new-player' }, db: {}, roomId: null,
+    $: () => ({ querySelectorAll: () => [], classList: { contains: () => false } }),
     navigator: { onLine: true },
     Math: { floor: Math.floor, random: () => nextRandom++ / 10 },
     SONGS: songs, PK_SONGS: [null, ...songs],
@@ -291,6 +324,7 @@ test('PK joining cannot replace a guest who joined concurrently', async () => {
   const context = {
     pkBusy: false, user: { uid: 'new-guest' }, navigator: { onLine: true },
     $: () => ({ value: '1234' }), db: {}, roomId: null,
+    withLobby: (_action, task) => task(),
     ref: (_db, key) => key,
     retryPK: fn => fn(),
     get: async () => ({ exists: () => true, val: () => ({ ...room, guest: null }) }),
@@ -308,6 +342,46 @@ test('PK joining cannot replace a guest who joined concurrently', async () => {
   await vm.runInContext(`${fn}\npkJoin()`, context);
   assert.equal(room.guest, 'other-guest');
   assert.equal(entered, false);
+});
+
+test('PK can join with an empty transaction cache and refuses self-join', async () => {
+  const start = appSource.indexOf('async function pkJoin() {');
+  const end = appSource.indexOf('function pkShare()', start);
+  const room = { host: 'host', status: 'waiting', scores: { host: 0 } };
+  const entered = [];
+  const ctx = vm.createContext({
+    user: { uid: 'host' }, db: {}, $: () => ({ value: '1234' }), ref: () => 'rooms/1234',
+    withLobby: (_action, task) => task(), retryPK: fn => fn(), notify() {},
+    get: async () => ({ exists: () => true, val: () => room }),
+    runTransaction: async (_ref, fn) => {
+      const first = fn(null);
+      assert.equal(first.guest, 'guest');
+      assert.equal(first.scores.guest, 0);
+      return { committed: !!fn(room) };
+    },
+    enterRoom: id => entered.push(id),
+  });
+  vm.runInContext(appSource.slice(start, end), ctx);
+  await ctx.pkJoin();
+  assert.deepEqual(entered, []);
+  ctx.user.uid = 'guest';
+  await ctx.pkJoin();
+  assert.deepEqual(entered, ['1234']);
+});
+
+test('PK result waits for the other player before declaring a winner', () => {
+  const start = appSource.indexOf('function renderPKResult()');
+  const end = appSource.indexOf('function endGame()', start);
+  const nodes = {};
+  const gameState = { score: 11, opponentScore: 0, opponentFinished: false };
+  const ctx = vm.createContext({ gameState, $: id => nodes[id] ??= {} });
+  vm.runInContext(appSource.slice(start, end), ctx);
+  ctx.renderPKResult();
+  assert.equal(nodes.endTitle.textContent, '等待对手完成');
+  Object.assign(gameState, { opponentFinished: true, opponentScore: 23 });
+  ctx.renderPKResult();
+  assert.equal(nodes.endTitle.textContent, '你输了...');
+  assert.equal(nodes.endScore.textContent, '11 : 23');
 });
 
 test('PK start is reserved for the host after a guest joins', async () => {
