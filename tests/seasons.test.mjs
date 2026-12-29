@@ -104,7 +104,7 @@ test('discovery matches by AniList ID and keeps known themes inside the ranked c
   assert.equal(selectSeasonSongs([media(2, 'no metadata')], [], 1).complete, false);
 });
 
-test('single-player filters include old, seasonal and custom pools without changing PK source', () => {
+test('single-player filters include old, seasonal and custom pools', () => {
   const start = app.indexOf('function getAllSongs() {');
   const end = app.indexOf('// Anti-repeat question selection', start);
   const snippets = app.slice(start, end);
@@ -128,8 +128,6 @@ test('single-player filters include old, seasonal and custom pools without chang
   }
   context.filterState.types = new Set(['OP']);
   assert.deepEqual(titles(), []);
-  assert.match(app, /buildPlaylist\(SONGS, 10\)\.map\(s => PK_SONGS\.indexOf\(s\)\)/);
-  assert.match(app, /d\.questions\.map\(i => Number\.isInteger\(i\) \? PK_SONGS\[i\] : null\)/);
 });
 
 test('seasonal wrong answers come from the active question pool', () => {

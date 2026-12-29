@@ -145,7 +145,7 @@ test('watched-only season questions keep answer choices in that season', () => {
   const season = ['A', 'B', 'C', 'D'].map((anime, i) => ({ title: `Song ${i}`, anime, artist: `Artist ${i}` }));
   const elements = new Map();
   const element = id => {
-    if (!elements.has(id)) elements.set(id, { textContent: '', innerHTML: '', style: {}, classList: { add() {}, remove() {} } });
+    if (!elements.has(id)) elements.set(id, { textContent: '', innerHTML: '', style: {}, addEventListener() {}, classList: { add() {}, remove() {} } });
     return elements.get(id);
   };
   const context = {

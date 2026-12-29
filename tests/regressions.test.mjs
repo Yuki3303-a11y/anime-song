@@ -291,7 +291,7 @@ test('PK room creation does not overwrite an existing four-digit room', async ()
     $: () => ({ querySelectorAll: () => [], classList: { contains: () => false } }),
     navigator: { onLine: true },
     Math: { floor: Math.floor, random: () => nextRandom++ / 10 },
-    SONGS: songs, PK_SONGS: [null, ...songs],
+    pkInitial: {}, pkLibrary: { draw: () => ({ pool: 'legacy', questions: [1] }) },
     buildPlaylist: songs => songs,
     serverTimestamp: () => 123,
     ref: (_db, key) => key,
@@ -323,6 +323,7 @@ test('PK joining cannot replace a guest who joined concurrently', async () => {
   let entered = false;
   const context = {
     pkBusy: false, user: { uid: 'new-guest' }, navigator: { onLine: true },
+    pkLibrary: { resolve: () => true },
     $: () => ({ value: '1234' }), db: {}, roomId: null,
     withLobby: (_action, task) => task(),
     ref: (_db, key) => key,
@@ -351,6 +352,7 @@ test('PK can join with an empty transaction cache and refuses self-join', async 
   const entered = [];
   const ctx = vm.createContext({
     user: { uid: 'host' }, db: {}, $: () => ({ value: '1234' }), ref: () => 'rooms/1234',
+    pkLibrary: { resolve: () => true },
     withLobby: (_action, task) => task(), retryPK: fn => fn(), notify() {},
     get: async () => ({ exists: () => true, val: () => room }),
     runTransaction: async (_ref, fn) => {
@@ -390,7 +392,7 @@ test('PK start is reserved for the host after a guest joins', async () => {
   const fn = appSource.slice(start, end);
   const room = { host: 'host-player', guest: 'guest-player', status: 'waiting' };
   const context = {
-    roomId: '1234', user: { uid: 'guest-player' }, db: {},
+    roomId: '1234', user: { uid: 'guest-player' }, db: {}, pkSaving: false,
     ref: (_db, key) => key,
     update: async (_key, change) => Object.assign(room, change),
     runTransaction: async (_key, change) => {

@@ -1,6 +1,7 @@
 import { animeAnswerKeyFor } from './quiz-answers.mjs?v=1';
 import { parseIndexId, fetchBangumiIndex } from './bangumi-index.mjs?v=1';
-import { SONGS, PK_SONGS } from './songs.js?v=87';
+import { SONGS, PK_SONGS } from './songs.js?v=88';
+import { createPKLibrary, PK_COUNT, changeWaitingPool } from './pk-library.mjs?v=1';
 import { SEASONAL_POOLS } from './seasonal-pools.js?v=48';
 import { SEASONAL_COVERS } from './seasonal-covers.js?v=6';
 import { LEGACY_COVERS } from './legacy-covers.js?v=1';
@@ -2044,6 +2045,7 @@ function showView(viewName) {
     if (viewName === 'library') renderLibrary();
     if (viewName === 'lobby') {
         gameState.mode = 'single';
+        setupPKPools();
         connectFirebase();
     }
     if (viewName === 'menu') updateHomeHero(undefined, true);
@@ -2096,6 +2098,101 @@ function startMode(mode, sourceSongs = null, poolName = '') {
 // =====================================================================
 // PK Mode
 // =====================================================================
+let pkLibrary, pkPersonal, pkInitial, pkRound;
+let pkSaving = false;
+
+function setupPKPools() {
+    pkLibrary ??= createPKLibrary(PK_SONGS, QUARTER_CATALOG, PRESET_POOLS);
+    const source = filterState.source;
+    const personal = filterState.watchedOnly || filterState.types.size > 0 || source === 'mix' || source === 'custom';
+    pkPersonal = personal ? pkLibrary.current(getFilteredSongs()) : null;
+    const preferred = pkPersonal || pkLibrary.pools.get(source) || pkLibrary.pools.get('all');
+    pkInitial = preferred.songs.length >= PK_COUNT ? preferred : pkLibrary.pools.get('all');
+    $('pkLobbyPool').textContent = (preferred !== pkInitial ? '当前曲库可联机歌曲不足 10 首，改用' : '') +
+        pkInitial.label + ' · ' + PK_COUNT + ' 题 · 建房后可更换';
+}
+
+function pkPoolButton(pool, shortLabel) {
+    const count = pool.songs.length;
+    return `<button type="button" data-pk-pool="${pool.id}" aria-pressed="false" ${count < PK_COUNT ? 'disabled' : ''}>
+        <span>${shortLabel || pool.label}</span><small>${count} 首</small></button>`;
+}
+
+function renderPKMonths(year) {
+    const pool = id => pkLibrary.pools.get(id);
+    $('pkMonths').innerHTML = pkPoolButton(pool('year:' + year), '全年') +
+        ['01', '04', '07', '10'].map(month => {
+            const quarter = pool('season:' + year + '-' + month);
+            return quarter ? pkPoolButton(quarter, Number(month) + ' 月') : '';
+        }).join('');
+    markPKPool();
+}
+
+function markPKPool() {
+    $('pkPoolEditor').querySelectorAll('[data-pk-pool]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.pkPool === pkRound?.id));
+    });
+}
+
+function renderPKRoom(data) {
+    const host = data.host === user.uid;
+    const first = !pkRound;
+    pkRound = pkLibrary.resolve(data);
+    if (!pkRound) {
+        notify('无法识别房间题库，请双方刷新网页后重新建房');
+        showView('lobby');
+        return;
+    }
+    const summary = pkRound.label + ' · ' + pkRound.count + ' 首 · ' + PK_COUNT + ' 题';
+    $('pkPoolSummary').textContent = summary;
+    $('pkPoolEditor').classList.toggle('hidden', !host);
+    $('pkPoolNote').textContent = host
+        ? '开局前点选即可更换，灰色曲库不足 10 首。' + (pkPersonal?.excluded ? '自选中有 ' + pkPersonal.excluded + ' 首仅本地可用，已排除。' : '')
+        : '由房主选择曲库，双方题目和顺序相同。';
+    if (host && first) {
+        const choices = [...LIBRARY_PRESETS.map(item => 'preset:' + item.id), 'all', 'legacy'];
+        $('pkPoolPresets').innerHTML = choices.map(id => pkPoolButton(pkLibrary.pools.get(id))).join('') +
+            (pkPersonal ? pkPoolButton(pkPersonal, '我的曲库') : '');
+        $('pkYear').innerHTML = pickerYears.map(year => `<option value="${year}">${year} 年</option>`).join('');
+        $('pkYear').value = /^(?:year|season):(\d{4})/.exec(pkRound.id)?.[1] || pickerYears[0];
+        renderPKMonths($('pkYear').value);
+    }
+    if (host) markPKPool();
+    $('btnStartPk').disabled = !host || !data.guest || pkSaving;
+}
+
+async function selectPKPool(id) {
+    if (pkSaving || !roomId || !pkRound || id === pkRound.id || $('pkPoolEditor').classList.contains('hidden')) return;
+    const pool = id === pkPersonal?.id ? pkPersonal : pkLibrary.pools.get(id);
+    const selection = pkLibrary.draw(pool, buildPlaylist);
+    if (!selection) { notify('该曲库不足 10 首，请选择其他范围'); return; }
+    const rid = roomId;
+    pkSaving = true;
+    $('pkPoolEditor').disabled = true;
+    $('btnStartPk').disabled = true;
+    $('roomMsg').textContent = '正在同步曲库…';
+    try {
+        const result = await runTransaction(ref(db, 'rooms/' + rid),
+            room => changeWaitingPool(room, user.uid, selection), { applyLocally: false });
+        if (!result.committed && roomId === rid) notify('房间状态已改变，未切换曲库');
+    } catch (error) {
+        if (roomId === rid) reportPKError('更换曲库', error);
+    } finally {
+        if (roomId === rid) {
+            pkSaving = false;
+            $('pkPoolEditor').disabled = false;
+            $('btnStartPk').disabled = !$('p2Card').classList.contains('active');
+            $('roomMsg').textContent = '';
+        }
+    }
+}
+
+$('pkYear').addEventListener('change', event => renderPKMonths(event.target.value));
+$('pkPoolEditor').addEventListener('click', event => {
+    const button = event.target.closest('[data-pk-pool]');
+    if (button && !button.disabled) selectPKPool(button.dataset.pkPool);
+});
+
 let pkBusy = false;
 async function withLobby(action, task) {
     if (pkBusy) return;
@@ -2117,7 +2214,8 @@ async function withLobby(action, task) {
 
 async function pkCreate() {
     return withLobby('创建房间', async () => {
-        const questions = buildPlaylist(SONGS, 10).map(s => PK_SONGS.indexOf(s));
+        const selection = pkLibrary.draw(pkInitial, buildPlaylist);
+        if (!selection) { notify('当前曲库不足 10 首，请更换曲库'); return; }
         let created = false;
         for (let attempt = 0; attempt < 10 && !created; attempt++) {
             const rid = String(Math.floor(1000 + Math.random() * 9000));
@@ -2129,7 +2227,7 @@ async function pkCreate() {
                     status: 'waiting',
                     timestamp: serverTimestamp(),
                     scores: { [user.uid]: 0 },
-                    questions,
+                    ...selection,
                 };
             }, { applyLocally: false }), 'pkCreate').catch(error => {
                 // A full room is private. Try a different number once on a denied collision.
@@ -2154,6 +2252,7 @@ async function pkJoin() {
         const d = snap.val();
         if (d.host === user.uid) { notify('你是房主，请让好友在另一台设备上加入'); return; }
         if (d.status !== 'waiting' || (d.guest && d.guest !== user.uid)) { notify('房间已满或已开局'); return; }
+        if (!pkLibrary.resolve(d)) { notify('无法识别房间题库，请双方刷新网页'); return; }
         if (!d.guest) {
             const result = await retryPK(() => runTransaction(ref(db, 'rooms/' + rid), current => {
                 // get() does not guarantee a populated transaction cache on the first call.
@@ -2189,7 +2288,7 @@ function pkShare() {
 }
 
 async function pkStart() {
-    if (!roomId || !user) return;
+    if (!roomId || !user || pkSaving) return;
     try {
         const result = await runTransaction(ref(db, 'rooms/' + roomId), current => {
             if (!current || current.host !== user.uid || !current.guest || current.status !== 'waiting') return;
@@ -2204,7 +2303,14 @@ async function pkStart() {
 function enterRoom(rid) {
     if ($('v-lobby').classList.contains('hidden')) return;
     roomId = rid;
+    pkRound = null;
+    pkSaving = false;
     showView('room');
+    $('roomMsg').textContent = '';
+    $('pkPoolSummary').textContent = '正在同步…';
+    $('pkPoolNote').textContent = '';
+    $('pkPoolEditor').disabled = false;
+    $('pkPoolEditor').classList.add('hidden');
     $('roomIdDisplay').textContent = rid;
     const p2 = $('p2Card');
     const btn = $('btnStartPk');
@@ -2219,13 +2325,13 @@ function enterRoom(rid) {
     roomUnsub = onValue(roomRef, snap => {
         if (rid !== roomId || !snap.exists()) return;
         const d = snap.val();
-        if (d.guest) {
+        if (d.status === 'waiting') renderPKRoom(d);
+        if (d.guest && d.status === 'waiting') {
             p2.classList.remove('waiting');
             p2.classList.add('active');
             p2.querySelector('.player-avatar').textContent = 'P2';
             p2.querySelector('.player-name').textContent = '对手已加入';
             if (d.host === user.uid) {
-                btn.disabled = false;
                 btn.className = 'btn btn-primary';
                 btn.textContent = '⚔️ 开始对战';
                 btn.setAttribute('data-action', 'pkStart');
@@ -2234,9 +2340,8 @@ function enterRoom(rid) {
             }
         }
         if (d.status === 'playing' && gameState.mode !== 'pk') {
-            const playlist = Array.isArray(d.questions)
-                ? d.questions.map(i => Number.isInteger(i) ? PK_SONGS[i] : null) : [];
-            if (playlist.length !== 10 || !Array.from(playlist).every(Boolean)) {
+            const round = pkLibrary.resolve(d);
+            if (!round) {
                 notify('房间题库已更新，请重新创建房间');
                 showView('lobby');
                 return;
@@ -2255,7 +2360,9 @@ function enterRoom(rid) {
             gameState.correctCount = 0;
             gameState.answerHistory = [];
             gameState.viewingHistory = false;
-            gameState.playlist = playlist;
+            gameState.playlist = round.playlist;
+            gameState.optionPool = round.options;
+            pkRound = round;
             $('singleHeader').classList.add('hidden');
             $('pkHeader').classList.remove('hidden');
             $('songInfo').classList.remove('show');
@@ -2444,6 +2551,8 @@ function loadQuestion() {
     }
 
     const q = gameState.playlist[gameState.questionIndex];
+    if (gameState.mode === 'pk') $('pkGamePool').textContent =
+        (pkRound?.label || '联机') + ' · ' + (gameState.questionIndex + 1) + '/' + gameState.playlist.length;
     // 决定当前题题型：PK 固定猜番剧；混合模式随机；其余按所选模式
     gameState.guessType = gameState.mode === 'pk' ? 'anime'
         : gameState.gameMode === 'mixed' ? (['anime', 'song', 'artist'])[Math.floor(Math.random() * 3)]
@@ -2909,7 +3018,7 @@ function animeLabel(song) {
 }
 
 function buildWrongOptions(song, guessType) {
-    const optionPool = gameState.mode === 'single' ? (gameState.optionPool || gameState.activePool) : SONGS;
+    const optionPool = gameState.optionPool || gameState.activePool;
     if (guessType === 'song') {
         const answer = song.titleCN || song.title;
         // 干扰项排除同番剧、同歌手（不足 3 个时放宽同歌手，保持不同番剧）
@@ -3019,7 +3128,7 @@ function useHint(which) {
 function matchesQuizAnswer(value, answer, type) {
     if (value === answer) return true;
     if (type !== 'anime') return false;
-    const pool = gameState.mode === 'pk' ? SONGS : gameState.optionPool || gameState.activePool || [gameState.currentSong];
+    const pool = gameState.optionPool || gameState.activePool || [gameState.currentSong];
     const keyForTitle = animeAnswerKeyFor(pool);
     return keyForTitle(value) === keyForTitle(answer);
 }
