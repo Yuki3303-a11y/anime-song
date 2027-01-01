@@ -610,6 +610,37 @@ test('replaying the question after opening full audio restores the quiz clip', (
   assert.equal(audio.src, 'quiz-clip');
 });
 
+test('PK review waits for both submissions and ignores a response arriving after rematch', async () => {
+  const start = appSource.indexOf('async function refreshPKReview()');
+  const end = appSource.indexOf('function renderOpponentLine', start);
+  let reads = 0, finish;
+  const review = { submitted: false, status: 'idle', opponent: 'b' };
+  const gameState = { opponentFinished: true, pkReview: review };
+  const ctx = vm.createContext({
+    gameState, roomId: '1234', db: {}, updateRecapSummary() {},
+    $: () => ({ querySelectorAll: () => [] }), ref: (_, key) => key,
+    retryPK: fn => fn(), get(path) {
+      assert.equal(path, 'reviews/1234/b');
+      reads++;
+      return new Promise(resolve => { finish = resolve; });
+    }
+  });
+  vm.runInContext(appSource.slice(start, end), ctx);
+  await ctx.refreshPKReview();
+  review.submitted = true;
+  gameState.opponentFinished = false;
+  await ctx.refreshPKReview();
+  assert.equal(reads, 0);
+  gameState.opponentFinished = true;
+  const request = ctx.refreshPKReview();
+  await ctx.refreshPKReview();
+  assert.equal(reads, 1);
+  gameState.pkReview = { status: 'idle', rows: null };
+  finish({ val: () => ({ round: 1, picks: '1234123412' }) });
+  await request;
+  assert.deepEqual(gameState.pkReview, { status: 'idle', rows: null });
+});
+
 test('recap retains original order across skipped questions and mixed answer types', () => {
   const start = appSource.indexOf('function recapRows(state)');
   const end = appSource.indexOf('function openRecap()', start);

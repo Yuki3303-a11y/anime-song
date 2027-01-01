@@ -1,8 +1,8 @@
 import { animeAnswerKeyFor } from './quiz-answers.mjs?v=1';
 import { parseIndexId, fetchBangumiIndex } from './bangumi-index.mjs?v=1';
-import { SONGS, PK_SONGS } from './songs.js?v=90';
-import { createPKLibrary, PK_COUNT, changeWaitingPool, buildPKChoices, canRematch, makeRematchDraw, restartPKRoom } from './pk-library.mjs?v=3';
-import { setupPKMixer } from './pk-mixer.mjs?v=2';
+import { SONGS, PK_SONGS } from './songs.js?v=91';
+import { createPKLibrary, PK_COUNT, changeWaitingPool, buildPKChoices, canRematch, makeRematchDraw, restartPKRoom, encodePKReview, decodePKReview } from './pk-library.mjs?v=4';
+import { setupPKMixer } from './pk-mixer.mjs?v=3';
 import { SEASONAL_POOLS } from './seasonal-pools.js?v=48';
 import { SEASONAL_COVERS } from './seasonal-covers.js?v=6';
 import { LEGACY_COVERS } from './legacy-covers.js?v=1';
@@ -2450,6 +2450,8 @@ function enterRoom(rid) {
             gameState.pkCelebrated = false;
             gameState.pkFinished = false;
             gameState.opponentFinished = false;
+            gameState.pkReview = { opponent: d.host === user.uid ? d.guest : d.host, submitted: false, status: 'idle', rows: null };
+            $('recapList').replaceChildren();
             $('endModal').classList.remove('show');
             $('comboArea').innerHTML = '';
             $('myScoreText').textContent = '0';
@@ -2486,7 +2488,7 @@ function enterRoom(rid) {
             if (gameState.pkFinished) {
                 renderPKResult();
                 renderRematchButton();
-                if (!$('v-recap').classList.contains('hidden')) updateRecapSummary();
+                if (!$('v-recap').classList.contains('hidden')) refreshPKReview();
                 if (canRematch(d, user.uid, roundNumber)) startRematch(rid, roundNumber);
             }
         }
@@ -3515,6 +3517,7 @@ function renderPKResult() {
     const win = gameState.score > gameState.opponentScore;
     const draw = gameState.score === gameState.opponentScore;
     const done = gameState.opponentFinished;
+    $('recapBtn').textContent = done ? '双方复盘' : '本局复盘';
     $('endEmoji').textContent = !done ? '⏳' : win ? '👑' : draw ? '🤝' : '💀';
     $('endTitle').textContent = !done ? '等待对手完成' : win ? '你赢了！' : draw ? '平局' : '你输了...';
     $('endScore').textContent = `${gameState.score} : ${gameState.opponentScore}`;
@@ -3527,6 +3530,30 @@ function renderPKResult() {
     }
 }
 
+async function submitPKResult() {
+    const rid = roomId, uid = user.uid, review = gameState.pkReview;
+    const room = 'rooms/' + rid;
+    const result = { [`scores/${uid}`]: gameState.score, [`finished/${uid}`]: true };
+    const picks = encodePKReview(gameState.pkChoices, gameState.answerHistory);
+    // Commit the private answer sheet and public result together. Wait for the
+    // server acknowledgement before reading, as local room events are optimistic.
+    try {
+        await update(ref(db), {
+            [`${room}/scores/${uid}`]: gameState.score,
+            [`${room}/finished/${uid}`]: true,
+            [`reviews/${rid}/${uid}`]: { round: gameState.pkRoundNumber, picks }
+        });
+    } catch (error) {
+        if (!pkDenied(error) || rid !== roomId || review !== gameState.pkReview) throw error;
+        // Older database installations still support scoring and rematches.
+        await update(ref(db, room), result);
+        notify('比分已提交，本局未能分享你的答题记录');
+    }
+    if (rid !== roomId || review !== gameState.pkReview) return;
+    review.submitted = true;
+    if (!$('v-recap').classList.contains('hidden')) refreshPKReview();
+}
+
 function endGame() {
     if (gameState.finished) return;
     gameState.finished = true;
@@ -3537,12 +3564,10 @@ function endGame() {
 
     if (gameState.mode === 'pk') {
         gameState.pkFinished = true;
-        update(ref(db, 'rooms/' + roomId), {
-            [`scores/${user.uid}`]: gameState.score,
-            [`finished/${user.uid}`]: true
-        }).catch(error => reportPKError('同步结算', error));
+        submitPKResult().catch(error => reportPKError('同步结算', error));
         renderPKResult();
     } else {
+        $('recapBtn').textContent = '本局复盘';
         const total = answeredTotal;
         const pct = total > 0 ? gameState.correctCount / total * 100 : 0;
         $('endEmoji').textContent = pct >= 80 ? '🏆' : pct >= 50 ? '🎉' : '💪';
@@ -3580,7 +3605,49 @@ function updateRecapSummary() {
     const score = pk ? (gameState.opponentFinished ? '比分 ' : '等待对手 · ') +
         gameState.score + ' : ' + gameState.opponentScore : '单人挑战';
     const ready = !pk ? '' : gameState.pkReady ? ' · 已准备再战' : gameState.opponentReady ? ' · 对手邀请再战，返回结算可接受' : '';
-    $('recapSummary').textContent = score + ' · 答对 ' + gameState.correctCount + ' / ' + gameState.answerHistory.length + ready;
+    const rows = pk && gameState.pkReview.rows;
+    const other = rows ? ' · 对手答对 ' + rows.filter(row => row.result === 'correct').length +
+        ' / ' + rows.filter(row => row.result !== 'skip').length : '';
+    $('recapSummary').textContent = score + (pk ? ' · 我答对 ' : ' · 答对 ') +
+        gameState.correctCount + ' / ' + gameState.answerHistory.length + other + ready;
+}
+
+function reviewLine(label, row) {
+    const status = { correct: '答对', wrong: '答错', skip: '跳过' }[row.result];
+    return `<b>${label}</b><span>${status}</span><div>${escapeHTML(row.picked || row.reason || '未作答')}</div>`;
+}
+
+async function refreshPKReview() {
+    const review = gameState.pkReview, rid = roomId;
+    updateRecapSummary();
+    if (!gameState.opponentFinished || !review.submitted || review.status !== 'idle') return;
+    review.status = 'loading';
+    $('recapList').querySelectorAll('[data-opponent]').forEach(node => renderOpponentLine(node, review));
+    try {
+        const snap = await retryPK(() => get(ref(db, `reviews/${rid}/${review.opponent}`)), 'pkReview');
+        if (roomId !== rid || gameState.pkReview !== review) return;
+        review.rows = decodePKReview(snap.val(), gameState.pkRoundNumber, gameState.pkChoices, gameState.playlist);
+        review.status = review.rows ? 'ready' : 'missing';
+    } catch (error) {
+        review.status = 'error';
+        console.warn('[PK] 读取复盘失败', error);
+    }
+    if (roomId !== rid || gameState.pkReview !== review || $('v-recap').classList.contains('hidden')) return;
+    updateRecapSummary();
+    // Patch only the opponent lines so filters, scrolling and previews stay intact.
+    $('recapList').querySelectorAll('[data-opponent]').forEach(node => renderOpponentLine(node, review));
+}
+
+function renderOpponentLine(node, review) {
+    const row = review.rows?.[node.dataset.opponent];
+    if (row) {
+        node.dataset.result = row.result;
+        node.innerHTML = reviewLine('对手', row);
+    } else {
+        node.textContent = !gameState.opponentFinished ? '等待对手交卷' :
+            review.status === 'missing' ? '对手未分享本局记录' :
+            review.status === 'error' ? '读取失败，重新打开复盘可重试' : '正在同步对手答案…';
+    }
 }
 
 function recapRows(state) {
@@ -3601,13 +3668,15 @@ function openRecap() {
     if (!gameState.finished) return;
     $('endModal').classList.remove('show');
     showView('recap');
-    updateRecapSummary();
+    const pk = gameState.mode === 'pk';
+    $('recapTitle').textContent = pk ? '双方复盘' : '本局复盘';
+    if (pk && gameState.pkReview.status === 'error') gameState.pkReview.status = 'idle';
     const rows = recapRows(gameState);
     const states = { all: '全部', correct: '答对', wrong: '答错', skip: '跳过' };
     const modes = { anime: '猜番剧', song: '猜歌名', artist: '猜歌手' };
     $('recapFilters').innerHTML = Object.entries(states).map(([key, label]) => {
         const count = key === 'all' ? rows.length : rows.filter(row => row.result === key).length;
-        return `<button type="button" data-recap-filter="${key}" aria-pressed="${key === 'all'}" ${count ? '' : 'disabled'}>${label} ${count}</button>`;
+        return `<button type="button" data-recap-filter="${key}" aria-pressed="${key === 'all'}" ${count ? '' : 'disabled'}>${pk && key !== 'all' ? '我' : ''}${label} ${count}</button>`;
     }).join('');
     $('recapList').innerHTML = rows.map(({ song, index, type, result, answer, picked, reason }) => {
         const key = escapeHTML(trackKey(song));
@@ -3617,17 +3686,23 @@ function openRecap() {
         const response = result === 'wrong' ? '你选了 ' + escapeHTML(picked) :
             result === 'skip' ? escapeHTML(reason) : '';
         return `<li class="recap-card" data-result="${result}">
-            <div class="recap-line"><strong>第 ${index + 1} 题</strong><span>${modes[type]}</span><b>${states[result]}</b></div>
+            <div class="recap-line"><strong>第 ${index + 1} 题</strong><span>${modes[type]}</span>${pk ? '' : '<b>' + states[result] + '</b>'}</div>
             <div class="recap-track">
                 <div class="library-poster" data-cover-song-key="${key}"><img alt="" loading="lazy" decoding="async"><span aria-hidden="true">♪</span></div>
                 <div><h3>${anime}</h3><p><span class="library-track-type">${escapeHTML(song.type || '曲目')}</span> ${title}</p>
                     <small>${escapeHTML(info)}</small></div>
             </div>
-            <div class="recap-response"><div><strong>正确答案 · ${escapeHTML(answer)}</strong>${response ? '<p>' + response + '</p>' : ''}</div>
+            ${pk ? `<div class="recap-player" data-result="${result}">${reviewLine('我', { result, picked, reason })}</div>
+                <div class="recap-player" data-opponent="${index}"></div>` : ''}
+            <div class="recap-response"><div><strong>正确答案 · ${escapeHTML(answer)}</strong>${!pk && response ? '<p>' + response + '</p>' : ''}</div>
                 <button class="library-mini-btn library-preview-btn" type="button" data-action="previewSong" data-song-key="${key}" aria-label="试听 ${title}">试听</button>
             </div>
         </li>`;
     }).join('');
+    if (pk) {
+        $('recapList').querySelectorAll('[data-opponent]').forEach(node => renderOpponentLine(node, gameState.pkReview));
+        refreshPKReview();
+    } else updateRecapSummary();
     observeLibraryCovers($('recapList'));
     $('recapTitle').focus({ preventScroll: true });
     window.scrollTo(0, 0);

@@ -1,5 +1,23 @@
 {
   "rules": {
+    "reviews": {
+      "$rid": {
+        "$uid": {
+          ".read": "auth != null && root.child('rooms').child($rid).child('status').val() === 'playing' && (root.child('rooms').child($rid).child('host').val() === auth.uid || root.child('rooms').child($rid).child('guest').val() === auth.uid) && root.child('rooms').child($rid).child('finished').child(root.child('rooms').child($rid).child('host').val()).val() === true && root.child('rooms').child($rid).child('finished').child(root.child('rooms').child($rid).child('guest').val()).val() === true && (!data.exists() || data.child('round').val() === (root.child('rooms').child($rid).child('round').exists() ? root.child('rooms').child($rid).child('round').val() : 1))",
+          ".write": "auth != null && root.child('rooms').child($rid).child('status').val() === 'playing' && (root.child('rooms').child($rid).child('host').val() === auth.uid || root.child('rooms').child($rid).child('guest').val() === auth.uid) && auth.uid === $uid && newData.exists() && !root.child('rooms').child($rid).child('finished').hasChild($uid) && newData.parent().parent().parent().child('rooms').child($rid).child('finished').child($uid).val() === true",
+          ".validate": "newData.hasChildren(['round','picks']) && newData.child('round').val() === (root.child('rooms').child($rid).child('round').exists() ? root.child('rooms').child($rid).child('round').val() : 1)",
+          "picks": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-4]{10}$/)"
+          },
+          "round": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "rooms": {
       "$rid": {
         ".read": "auth != null && $rid.matches(/^[1-9][0-9]{3}$/) && (!data.exists() || data.child('host').val() === auth.uid || data.child('guest').val() === auth.uid || (data.child('status').val() === 'waiting' && !data.child('guest').exists() && data.child('timestamp').val() > now - 86400000))",

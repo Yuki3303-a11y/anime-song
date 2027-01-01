@@ -3206,6 +3206,12 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a63e68; outline-offs
 .recap-track h3 { font-size: 16px; line-height: 1.4; }
 .recap-track p { margin: 5px 0; }
 .recap-track small { color: var(--text-secondary); }
+.recap-player { padding: 8px 13px; font-size: 13px; color: var(--text-secondary); border-top: 1px solid var(--border); }
+.recap-player[data-result] { display: grid; grid-template-columns: 2.2em 2.2em minmax(0, 1fr); align-items: baseline; gap: 10px; }
+.recap-player b, .recap-player div { color: var(--text-primary); }
+.recap-player span { font-weight: 700; }
+.recap-player[data-result=correct] span { color: var(--accent-success); }
+.recap-player[data-result=wrong] span { color: var(--accent-error); }
 .recap-response { padding: 10px 13px; font-size: 13px; border-top: 1px solid var(--border); }
 .recap-response .library-mini-btn { min-height: 36px; flex-shrink: 0; }
 @media(max-width: 580px) {

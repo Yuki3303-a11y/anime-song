@@ -5,6 +5,24 @@ import { animeAnswerKeyFor } from './quiz-answers.mjs';
 
 export const PK_COUNT = 10;
 
+// A zero preserves skipped slots. Only send positions in the shared choices.
+export function encodePKReview(choices, history) {
+    const picks = Array(PK_COUNT).fill(0);
+    for (const { questionIndex, selected } of history) {
+        picks[questionIndex] = choices[questionIndex].indexOf(selected) + 1;
+    }
+    return picks.join('');
+}
+
+export function decodePKReview(review, round, choices, playlist) {
+    if (review?.round !== round || typeof review.picks !== 'string' || !/^[0-4]{10}$/.test(review.picks)) return null;
+    return playlist.map((song, index) => {
+        const picked = choices[index][Number(review.picks[index]) - 1];
+        const result = !picked ? 'skip' : picked === (song.animeCN || song.anime) ? 'correct' : 'wrong';
+        return { picked, result };
+    });
+}
+
 // The room and ordered playlist are shared. A per-question shuffle is independent
 // of device timing, local filters, retries and skipped questions on either side.
 export function buildPKChoices({ playlist, options }, roomId) {

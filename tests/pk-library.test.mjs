@@ -3,9 +3,34 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createPKLibrary, changeWaitingPool, buildPKChoices, matchPKIndex, restartPKRoom, makeRematchDraw } from '../pk-library.mjs';
 import { animeAnswerKeyFor } from '../quiz-answers.mjs';
+import { encodePKReview, decodePKReview } from '../pk-library.mjs';
 import { buildQuarterCatalog } from '../library-navigation.mjs';
 import { buildPresetPools } from '../library-presets.mjs';
 import { trackKey } from '../library-tools.mjs';
+
+test('PK review preserves skipped slots and uses the shared option order for each question', () => {
+    const playlist = Array.from({ length: 10 }, (_, i) => ({ anime: '题' + i, animeCN: '答案' + i }));
+    const choices = playlist.map(song => ['甲', '乙', '丙', song.animeCN]);
+    choices[9].reverse();
+    const picks = encodePKReview(choices, [
+        { questionIndex: 0, selected: '答案0' }, { questionIndex: 2, selected: '乙' },
+        { questionIndex: 9, selected: '答案9' }
+    ]);
+    assert.equal(picks, '4020000001');
+    const rows = decodePKReview({ picks, round: 2 }, 2, choices, playlist);
+    assert.deepEqual(rows[0], { picked: '答案0', result: 'correct' });
+    assert.deepEqual(rows[1], { picked: undefined, result: 'skip' });
+    assert.deepEqual(rows[2], { picked: '乙', result: 'wrong' });
+    assert.equal(rows[9].result, 'correct');
+    assert.ok(decodePKReview({ picks: '0000000000', round: 2 }, 2, choices, playlist).every(r => r.result === 'skip'));
+});
+
+test('PK review rejects other rounds and malformed choices', () => {
+    for (const review of [null, { round: 1, picks: '1234123412' }, { round: 2, picks: '12' },
+        { round: 2, picks: '1234123415' }, { round: 2, picks: 1234123412 }]) {
+        assert.equal(decodePKReview(review, 2), null);
+    }
+});
 
 async function data(file) {
     const bytes = readFileSync(new URL('../' + file, import.meta.url));
