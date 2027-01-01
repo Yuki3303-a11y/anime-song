@@ -1,8 +1,8 @@
 import { animeAnswerKeyFor } from './quiz-answers.mjs?v=1';
 import { parseIndexId, fetchBangumiIndex } from './bangumi-index.mjs?v=1';
-import { SONGS, PK_SONGS } from './songs.js?v=89';
-import { createPKLibrary, PK_COUNT, changeWaitingPool, buildPKChoices } from './pk-library.mjs?v=2';
-import { setupPKMixer } from './pk-mixer.mjs?v=1';
+import { SONGS, PK_SONGS } from './songs.js?v=90';
+import { createPKLibrary, PK_COUNT, changeWaitingPool, buildPKChoices, canRematch, makeRematchDraw, restartPKRoom } from './pk-library.mjs?v=3';
+import { setupPKMixer } from './pk-mixer.mjs?v=2';
 import { SEASONAL_POOLS } from './seasonal-pools.js?v=48';
 import { SEASONAL_COVERS } from './seasonal-covers.js?v=6';
 import { LEGACY_COVERS } from './legacy-covers.js?v=1';
@@ -2026,6 +2026,10 @@ function showView(viewName) {
     }
     if (viewName !== 'library') stopLibraryPreview();
     if (!['game', 'recap'].includes(viewName) || gameState.mode !== 'pk') {
+        if (roomId && gameState.mode === 'pk' && (gameState.pkReady || gameState.pkVoting)) {
+            update(ref(db, 'rooms/' + roomId), { [`rematch/${user.uid}`]: null })
+                .catch(error => console.warn('[PK] 取消再战失败', error));
+        }
         roomUnsub?.();
         roomUnsub = null;
         if (viewName !== 'room') roomId = null;
@@ -2337,6 +2341,56 @@ async function pkStart() {
     }
 }
 
+function renderRematchButton() {
+    const button = $('restartBtn');
+    const pk = gameState.mode === 'pk';
+    button.disabled = pk && (gameState.pkVoting || gameState.pkStarting);
+    $('restartText').textContent = !pk ? '再来一局' :
+        gameState.pkStarting ? '正在开始下一局…' :
+        gameState.pkVoting ? '正在同步…' :
+        gameState.pkReady ? '已准备 · 点击取消' :
+        gameState.opponentReady ? '对手已准备 · 再来一局' : '再来一局';
+}
+
+async function voteRematch() {
+    if (!roomId || !user || !gameState.pkFinished || gameState.pkVoting || gameState.pkStarting) return;
+    const rid = roomId, round = gameState.pkRoundNumber;
+    const ready = !gameState.pkReady;
+    gameState.pkVoting = true;
+    renderRematchButton();
+    try {
+        await runTransaction(ref(db, 'rooms/' + rid + '/rematch/' + user.uid),
+            () => ready ? true : null, { applyLocally: false });
+    } catch (error) {
+        if (roomId === rid && gameState.pkRoundNumber === round) reportPKError('同步再战意愿', error);
+    } finally {
+        if (roomId === rid && gameState.pkRoundNumber === round) {
+            gameState.pkVoting = false;
+            renderRematchButton();
+        }
+    }
+}
+
+async function startRematch(rid, round) {
+    if (gameState.pkStarting) return;
+    const pool = pkLibrary.pools.get(pkRound.id) || pkPersonal;
+    const draw = makeRematchDraw(pkLibrary, pool, pkRound, buildPlaylist);
+    if (!draw) { notify('无法恢复原曲库，请重新建房'); return; }
+    gameState.pkStarting = true;
+    renderRematchButton();
+    try {
+        await runTransaction(ref(db, 'rooms/' + rid),
+            room => restartPKRoom(room, user.uid, round, draw), { applyLocally: false });
+    } catch (error) {
+        if (roomId === rid && gameState.pkRoundNumber === round) reportPKError('开始下一局', error);
+    } finally {
+        if (roomId === rid && gameState.pkRoundNumber === round) {
+            gameState.pkStarting = false;
+            renderRematchButton();
+        }
+    }
+}
+
 function enterRoom(rid) {
     if ($('v-lobby').classList.contains('hidden')) return;
     roomId = rid;
@@ -2378,7 +2432,8 @@ function enterRoom(rid) {
                 btn.textContent = '等待房主开始喵~';
             }
         }
-        if (d.status === 'playing' && gameState.mode !== 'pk') {
+        const roundNumber = d.round ?? 1;
+        if (d.status === 'playing' && (gameState.mode !== 'pk' || roundNumber > gameState.pkRoundNumber)) {
             const round = pkLibrary.resolve(d);
             if (!round) {
                 notify('房间题库已更新，请重新创建房间');
@@ -2387,8 +2442,16 @@ function enterRoom(rid) {
             }
             gameState.mode = 'pk';
             gameState.gameMode = 'anime';
+            gameState.pkRoundNumber = roundNumber;
+            gameState.pkStarting = false;
+            gameState.pkVoting = false;
+            gameState.pkReady = false;
+            gameState.opponentReady = false;
+            gameState.pkCelebrated = false;
             gameState.pkFinished = false;
             gameState.opponentFinished = false;
+            $('endModal').classList.remove('show');
+            $('comboArea').innerHTML = '';
             $('myScoreText').textContent = '0';
             $('opScoreText').textContent = '0';
             gameState.score = 0;
@@ -2410,16 +2473,21 @@ function enterRoom(rid) {
             $('songInfo').classList.remove('show');
             $('totalQ').textContent = gameState.playlist.length;
             showView('game');
+            window.scrollTo(0, 0);
             loadQuestion();
         }
-        if (d.status === 'playing') {
+        if (d.status === 'playing' && roundNumber === gameState.pkRoundNumber) {
             const opId = d.host === user.uid ? d.guest : d.host;
             gameState.opponentScore = d.scores?.[opId] || 0;
             gameState.opponentFinished = !!d.finished?.[opId];
+            gameState.pkReady = !!d.rematch?.[user.uid];
+            gameState.opponentReady = !!d.rematch?.[opId];
             $('opScoreText').textContent = gameState.opponentScore;
             if (gameState.pkFinished) {
                 renderPKResult();
+                renderRematchButton();
                 if (!$('v-recap').classList.contains('hidden')) updateRecapSummary();
+                if (canRematch(d, user.uid, roundNumber)) startRematch(rid, roundNumber);
             }
         }
     }, error => {
@@ -3451,13 +3519,19 @@ function renderPKResult() {
     $('endTitle').textContent = !done ? '等待对手完成' : win ? '你赢了！' : draw ? '平局' : '你输了...';
     $('endScore').textContent = `${gameState.score} : ${gameState.opponentScore}`;
     $('endDesc').textContent = !done ? '对手答完后会自动结算，也可以直接返回主页。' : win ? '二次元之神就是你！' : '再接再厉！';
-    if (done && win) spawnCelebration();
+    if (gameState.pkReady) $('endDesc').textContent = '等待对手确认，双方准备后在原房间自动开局。';
+    else if (gameState.opponentReady) $('endDesc').textContent = '对手想再来一局，确认后将沿用当前曲库。';
+    if (done && win && !gameState.pkCelebrated) {
+        gameState.pkCelebrated = true;
+        spawnCelebration();
+    }
 }
 
 function endGame() {
     if (gameState.finished) return;
     gameState.finished = true;
     gameState.audioPrefetch?.cancel(true);
+    renderRematchButton();
     $('endModal').classList.add('show');
     const answeredTotal = gameState.answerHistory.length;
 
@@ -3496,18 +3570,17 @@ function endGame() {
 }
 
 function restartGame() {
+    if (gameState.mode === 'pk') return voteRematch();
     $('endModal').classList.remove('show');
-    if (gameState.mode === 'single') {
-        startMode(gameState.gameMode);
-    }
-    else showView('menu');
+    startMode(gameState.gameMode);
 }
 
 function updateRecapSummary() {
     const pk = gameState.mode === 'pk';
     const score = pk ? (gameState.opponentFinished ? '比分 ' : '等待对手 · ') +
         gameState.score + ' : ' + gameState.opponentScore : '单人挑战';
-    $('recapSummary').textContent = score + ' · 答对 ' + gameState.correctCount + ' / ' + gameState.answerHistory.length;
+    const ready = !pk ? '' : gameState.pkReady ? ' · 已准备再战' : gameState.opponentReady ? ' · 对手邀请再战，返回结算可接受' : '';
+    $('recapSummary').textContent = score + ' · 答对 ' + gameState.correctCount + ' / ' + gameState.answerHistory.length + ready;
 }
 
 function recapRows(state) {

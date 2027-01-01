@@ -98,3 +98,33 @@ export function changeWaitingPool(room, uid, selection) {
     if (room?.status !== 'waiting' || room.host !== uid || !selection) return;
     return { ...room, pool: selection.pool, questions: selection.questions };
 }
+
+export function canRematch(room, uid, round) {
+    return room?.status === 'playing' && room.host === uid && !!room.guest &&
+        (room.round ?? 1) === round &&
+        [room.host, room.guest].every(id => room.finished?.[id] === true && room.rematch?.[id] === true);
+}
+
+// Prepare the draw once. Firebase can rerun the transaction after concurrent updates.
+export function makeRematchDraw(library, pool, previous, pick) {
+    if (!pool || pool.id !== previous.id) return null;
+    const used = new Set(previous.playlist.map(trackKey));
+    const fresh = pool.songs.filter(song => !used.has(trackKey(song)));
+    const songs = fresh.length >= PK_COUNT ? fresh : [...fresh, ...previous.playlist];
+    return library.draw({ ...pool, songs }, (available, count) => {
+        const playlist = fresh.length >= count ? pick(available, count) :
+            pick([...fresh, ...pick(previous.playlist, count - fresh.length)], count);
+        if (playlist.length > 1 && playlist[0] === previous.playlist.at(-1)) {
+            [playlist[0], playlist[1]] = [playlist[1], playlist[0]];
+        }
+        return playlist;
+    });
+}
+
+export function restartPKRoom(room, uid, round, draw) {
+    if (!canRematch(room, uid, round) || !draw || draw.pool !== (room.pool ?? 'legacy')) return;
+    return {
+        ...room, round: round + 1, questions: draw.questions,
+        scores: { [room.host]: 0, [room.guest]: 0 }, finished: null, rematch: null
+    };
+}

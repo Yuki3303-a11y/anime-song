@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createPKLibrary, changeWaitingPool, buildPKChoices, matchPKIndex } from '../pk-library.mjs';
+import { createPKLibrary, changeWaitingPool, buildPKChoices, matchPKIndex, restartPKRoom, makeRematchDraw } from '../pk-library.mjs';
 import { animeAnswerKeyFor } from '../quiz-answers.mjs';
 import { buildQuarterCatalog } from '../library-navigation.mjs';
 import { buildPresetPools } from '../library-presets.mjs';
@@ -103,4 +103,31 @@ test('two drafts with equal counts can replace each other without leaking source
     const changed = changeWaitingPool(room, 'a', next);
     assert.notDeepEqual(changed.questions, room.questions);
     assert.deepEqual(lib.resolve(changed).playlist, pick(presets.regular.slice(20, 40), 10));
+});
+
+test('rematch requires both finished players to opt in, and commits only once per round', () => {
+    const pool = lib.pools.get('legacy');
+    const room = { ...lib.draw(pool, pick), status: 'playing', host: 'a', guest: 'b', timestamp: 100,
+        scores: { a: 50, b: 11 }, finished: { a: true, b: true }, rematch: { a: true, b: true } };
+    const draw = makeRematchDraw(lib, pool, lib.resolve(room), pick);
+    assert.equal(restartPKRoom(room, 'b', 1, draw), undefined);
+    assert.equal(restartPKRoom({ ...room, finished: { a: true } }, 'a', 1, draw), undefined);
+    assert.equal(restartPKRoom({ ...room, rematch: { b: true } }, 'a', 1, draw), undefined);
+    assert.equal(restartPKRoom(room, 'a', 1, { ...draw, pool: 'all' }), undefined);
+    const next = restartPKRoom(room, 'a', 1, draw);
+    assert.deepEqual(next, { ...room, ...draw, round: 2, finished: null, rematch: null, scores: { a: 0, b: 0 } });
+    assert.equal(restartPKRoom({ ...room, round: 2 }, 'a', 1, draw), undefined);
+});
+
+test('rematch keeps a custom pool, uses unseen songs first and avoids consecutive repeats', () => {
+    for (const size of [10, 11, 19, 20, 30]) {
+        const pool = lib.current(presets.beginner.slice(0, size));
+        const first = lib.resolve(lib.draw(pool, pick));
+        const next = lib.resolve(makeRematchDraw(lib, pool, first, pick));
+        assert.equal(next.count, size);
+        assert.equal(next.playlist.length, 10);
+        assert.ok(next.playlist.every(song => pool.songs.includes(song)));
+        assert.notEqual(next.playlist[0], first.playlist.at(-1));
+        assert.equal(next.playlist.filter(song => first.playlist.includes(song)).length, Math.max(0, 20 - size));
+    }
 });

@@ -3,7 +3,7 @@
     "rooms": {
       "$rid": {
         ".read": "auth != null && $rid.matches(/^[1-9][0-9]{3}$/) && (!data.exists() || data.child('host').val() === auth.uid || data.child('guest').val() === auth.uid || (data.child('status').val() === 'waiting' && !data.child('guest').exists() && data.child('timestamp').val() > now - 86400000))",
-        ".write": "auth != null && $rid.matches(/^[1-9][0-9]{3}$/) && newData.exists() && ((!data.exists() && newData.child('host').val() === auth.uid && newData.child('timestamp').val() === now && newData.child('status').val() === 'waiting' && !newData.child('guest').exists()) || (data.child('status').val() === 'waiting' && data.child('timestamp').val() > now - 86400000 && ((!data.child('guest').exists() && data.child('host').val() !== auth.uid && newData.child('guest').val() === auth.uid && newData.child('status').val() === 'waiting') || (data.child('host').val() === auth.uid && newData.child('guest').val() === data.child('guest').val() && (newData.child('status').val() === 'waiting' || (data.child('guest').exists() && newData.child('status').val() === 'playing'))))))",
+        ".write": "auth != null && $rid.matches(/^[1-9][0-9]{3}$/) && newData.exists() && ((!data.exists() && newData.child('host').val() === auth.uid && newData.child('timestamp').val() === now && newData.child('status').val() === 'waiting' && !newData.child('guest').exists()) || (data.child('status').val() === 'waiting' && data.child('timestamp').val() > now - 86400000 && ((!data.child('guest').exists() && data.child('host').val() !== auth.uid && newData.child('guest').val() === auth.uid && newData.child('status').val() === 'waiting') || (data.child('host').val() === auth.uid && newData.child('guest').val() === data.child('guest').val() && (newData.child('status').val() === 'waiting' || (data.child('guest').exists() && newData.child('status').val() === 'playing'))))) || (data.child('status').val() === 'playing' && data.child('host').val() === auth.uid && data.child('guest').isString() && data.child('finished').child(auth.uid).val() === true && data.child('finished').child(data.child('guest').val()).val() === true && data.child('rematch').child(auth.uid).val() === true && data.child('rematch').child(data.child('guest').val()).val() === true && newData.child('status').val() === 'playing' && newData.child('guest').val() === data.child('guest').val() && newData.child('pool').val() === data.child('pool').val() && newData.child('round').val() === (data.child('round').exists() ? data.child('round').val() + 1 : 2) && !newData.child('finished').exists() && !newData.child('rematch').exists() && newData.child('scores').child(auth.uid).val() === 0 && newData.child('scores').child(data.child('guest').val()).val() === 0))",
         ".validate": "newData.hasChildren(['host','status','timestamp','questions','scores']) && newData.child('scores').hasChild(newData.child('host').val()) && (!newData.child('guest').exists() || newData.child('scores').hasChild(newData.child('guest').val())) && (!data.exists() || newData.child('pool').val() === data.child('pool').val() || (data.child('host').val() === auth.uid && newData.child('status').val() === 'waiting' && newData.child('pool').exists()))",
         "host": {
           ".validate": "!data.exists() || newData.val() === data.val()"
@@ -20,7 +20,7 @@
         "questions": {
           ".validate": "newData.hasChildren(['0','1','2','3','4','5','6','7','8','9'])",
           "$i": {
-            ".validate": "$i.matches(/^[0-9]$/) && ((!newData.parent().parent().child('pool').exists() || newData.parent().parent().child('pool').val() === 'legacy') ? (newData.isNumber() && newData.val() >= 0 && newData.val() < 324 && newData.val() % 1 === 0) : (newData.isString() && newData.val().length > 0 && newData.val().length <= 512)) && (!data.exists() || newData.val() === data.val() || (data.parent().parent().child('host').val() === auth.uid && newData.parent().parent().child('status').val() === 'waiting'))"
+            ".validate": "$i.matches(/^[0-9]$/) && ((!newData.parent().parent().child('pool').exists() || newData.parent().parent().child('pool').val() === 'legacy') ? (newData.isNumber() && newData.val() >= 0 && newData.val() < 324 && newData.val() % 1 === 0) : (newData.isString() && newData.val().length > 0 && newData.val().length <= 512)) && (!data.exists() || newData.val() === data.val() || (data.parent().parent().child('host').val() === auth.uid && (newData.parent().parent().child('status').val() === 'waiting' || newData.parent().parent().child('round').val() !== data.parent().parent().child('round').val())))"
           }
         },
         "scores": {
@@ -41,6 +41,16 @@
         },
         "pool": {
           ".validate": "newData.isString() && newData.val().matches(/^(all|legacy|preset:(beginner|regular|expert)|year:[0-9]{4}|season:[0-9]{4}-(01|04|07|10)|current:[1-9][0-9]{1,3})$/)"
+        },
+        "round": {
+          ".validate": "newData.isNumber() && data.parent().child('status').val() === 'playing' && auth.uid === data.parent().child('host').val()"
+        },
+        "rematch": {
+          ".validate": "newData.hasChildren()",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && data.parent().parent().child('status').val() === 'playing' && data.parent().parent().child('finished').child($uid).val() === true && (!newData.exists() || newData.val() === true)",
+            ".validate": "newData.val() === true && data.parent().parent().child('finished').child($uid).val() === true"
+          }
         }
       }
     }

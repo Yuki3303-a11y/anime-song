@@ -1,5 +1,5 @@
 import { fetchBangumiIndex, parseIndexId } from './bangumi-index.mjs?v=1';
-import { matchPKIndex, PK_COUNT } from './pk-library.mjs?v=2';
+import { matchPKIndex, PK_COUNT } from './pk-library.mjs?v=3';
 
 // Each host room owns one draft. Do not modify the solo filters or save
 // directory membership to the room. Only the final ten keys are shared.

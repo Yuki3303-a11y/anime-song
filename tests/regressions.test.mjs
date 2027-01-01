@@ -641,6 +641,7 @@ test('unplayable skipped questions do not count as answered in the result', () =
   const storage = new Map();
   const context = {
     $,
+    renderRematchButton() {},
     gameState: {
       mode: 'single', playlist: Array(10).fill({}), answerHistory: Array(8).fill({}),
       correctCount: 7, score: 80, maxCombo: 4, gameMode: 'anime',
