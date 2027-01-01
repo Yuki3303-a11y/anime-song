@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://itunes.apple.com" crossorigin>
     <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
     <link rel="dns-prefetch" href="https://api.bgm.tv">
-    <link rel="stylesheet" href="style.css?v=88">
+    <link rel="stylesheet" href="style.css?v=89">
 </head>
 <body>
     <a class="skip-link" href="#mainContent">跳到主要内容</a>
@@ -70,7 +70,7 @@
                     </div>
                 </div>
             </div>
-            <input type="file" id="importFileInput" accept=".json" style="position:fixed;top:-100px;left:-100px;">
+            <input type="file" id="importFileInput" accept=".json" hidden>
 
             <!-- Content -->
             <main class="content" id="mainContent" tabindex="-1">
@@ -289,10 +289,43 @@
                             <span id="pkPoolSummary" role="status"></span>
                         </div>
                         <fieldset id="pkPoolEditor" class="hidden" aria-label="房主更换对战曲库">
-                            <div id="pkPoolPresets" class="pk-pool-buttons"></div>
-                            <div class="pk-season-row">
-                                <select id="pkYear" aria-label="浏览联机曲库年份"></select>
-                                <div id="pkMonths" class="pk-pool-buttons"></div>
+                            <div class="pk-picker-nav">
+                                <button type="button" id="pkQuickTab" aria-pressed="true" aria-controls="pkQuick">快速选择</button>
+                                <button type="button" id="pkMixTab" aria-pressed="false" aria-controls="pkMix">自由组合</button>
+                                <button type="button" id="pkIndexTab" aria-controls="pkMix">Bangumi 导入</button>
+                            </div>
+                            <div id="pkQuick">
+                                <div id="pkPoolPresets" class="pk-pool-buttons"></div>
+                                <div class="pk-season-row">
+                                    <select id="pkYear" aria-label="浏览联机曲库年份"></select>
+                                    <div id="pkMonths" class="pk-pool-buttons"></div>
+                                </div>
+                            </div>
+                            <div id="pkMix" class="hidden">
+                                <form id="pkIndexForm">
+                                    <label for="pkIndexInput">Bangumi 目录</label>
+                                    <div class="pk-index-line">
+                                        <input id="pkIndexInput" type="text" autocomplete="off" placeholder="粘贴目录链接或输入目录号">
+                                        <button type="submit" id="pkIndexAdd">加入组合</button>
+                                    </div>
+                                    <p id="pkIndexStatus" role="status" class="pk-pool-note"></p>
+                                </form>
+                                <div class="pk-mix-row"><strong>曲库</strong><div id="pkMixSources" class="pk-checks"></div></div>
+                                <div class="pk-mix-row"><strong>季度</strong><div class="pk-checks">
+                                    <select id="pkMixYear" aria-label="组合曲库年份"></select>
+                                    <div id="pkMixMonths" class="pk-checks"></div>
+                                </div></div>
+                                <div class="pk-mix-row"><strong>类型</strong><div id="pkMixTypes" class="pk-checks">
+                                    <label><input type="checkbox" value="OP" checked> OP</label>
+                                    <label><input type="checkbox" value="ED" checked> ED</label>
+                                    <label><input type="checkbox" value="IN" checked> 插曲</label>
+                                </div></div>
+                                <div id="pkMixSelected" class="pk-checks" aria-label="已选范围，点击移除"></div>
+                                <div class="pk-mix-footer">
+                                    <span id="pkMixCount" role="status"></span>
+                                    <button type="button" id="pkMixClear">清空</button>
+                                    <button type="button" id="pkMixApply">应用到房间</button>
+                                </div>
                             </div>
                         </fieldset>
                         <p id="pkPoolNote" class="pk-pool-note"></p>
@@ -412,6 +445,19 @@
                     </div>
                 </div>
 
+                <div id="v-recap" class="hidden">
+                    <div class="recap-top">
+                        <button class="back-btn" data-action="backToResult">← 返回结算</button>
+                        <button class="btn-ghost" data-action="goHome">返回主页</button>
+                    </div>
+                    <div class="recap-heading">
+                        <h2 tabindex="-1" id="recapTitle">本局复盘</h2>
+                        <span id="recapSummary" role="status"></span>
+                    </div>
+                    <div id="recapFilters" class="pk-picker-nav" aria-label="按作答结果筛选"></div>
+                    <ol id="recapList"></ol>
+                </div>
+
                 <!-- Leaderboard -->
                 <div id="v-leaderboard" class="leaderboard hidden">
                     <button class="back-btn" data-action="showView" data-value="menu">← 返回</button>
@@ -514,6 +560,7 @@
             <div class="modal-score" id="endScore">0</div>
             <div class="modal-desc" id="endDesc">不错哦！</div>
             <div class="modal-detail" id="endDetail"></div>
+            <button class="btn btn-secondary" type="button" data-action="showRecap">本局复盘</button>
             <button class="btn btn-primary" data-action="restartGame"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>再来一局</button>
             <button class="btn-ghost full-width" data-action="goHome">返回主页</button>
         </div>
@@ -579,6 +626,6 @@
     <div id="notif" class="notif" role="status" aria-live="polite"></div>
 
     <div id="ytPlayerContainer" style="position:fixed;top:0;left:0;width:360px;height:200px;transform:scale(0.001);transform-origin:top left;pointer-events:none;"><div id="ytPlayerEl"></div></div>
-    <script type="module" src="app.js?v=88"></script>
+    <script type="module" src="app.js?v=89"></script>
 </body>
 </html>

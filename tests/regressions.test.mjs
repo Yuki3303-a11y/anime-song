@@ -392,7 +392,7 @@ test('PK start is reserved for the host after a guest joins', async () => {
   const fn = appSource.slice(start, end);
   const room = { host: 'host-player', guest: 'guest-player', status: 'waiting' };
   const context = {
-    roomId: '1234', user: { uid: 'guest-player' }, db: {}, pkSaving: false,
+    roomId: '1234', user: { uid: 'guest-player' }, db: {}, pkSaving: false, pkEditing: false,
     ref: (_db, key) => key,
     update: async (_key, change) => Object.assign(room, change),
     runTransaction: async (_key, change) => {
@@ -608,6 +608,25 @@ test('replaying the question after opening full audio restores the quiz clip', (
   context.togglePlay();
   assert.equal(stoppedFull, 1);
   assert.equal(audio.src, 'quiz-clip');
+});
+
+test('recap retains original order across skipped questions and mixed answer types', () => {
+  const start = appSource.indexOf('function recapRows(state)');
+  const end = appSource.indexOf('function openRecap()', start);
+  const ctx = vm.createContext({ getGuessValue: (song, type) => song[type] });
+  vm.runInContext(appSource.slice(start, end), ctx);
+  const rows = ctx.recapRows({
+    playlist: [{ anime: 'A' }, { artist: 'Band' }, { title: 'Song' }],
+    answerHistory: [
+      { questionIndex: 0, guessType: 'anime', selected: 'A', correctValue: 'A', isCorrect: true },
+      { questionIndex: 2, guessType: 'song', selected: 'Other', correctValue: 'Song', isCorrect: false }
+    ],
+    skipped: new Map([[1, { guessType: 'artist', message: 'unavailable' }]])
+  });
+  assert.deepEqual(Array.from(rows, row => row.result), ['correct', 'skip', 'wrong']);
+  assert.equal(rows[1].answer, 'Band');
+  assert.equal(rows[2].picked, 'Other');
+  assert.equal(rows[2].answer, 'Song');
 });
 
 test('unplayable skipped questions do not count as answered in the result', () => {

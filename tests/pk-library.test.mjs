@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createPKLibrary, changeWaitingPool } from '../pk-library.mjs';
+import { createPKLibrary, changeWaitingPool, buildPKChoices, matchPKIndex } from '../pk-library.mjs';
+import { animeAnswerKeyFor } from '../quiz-answers.mjs';
 import { buildQuarterCatalog } from '../library-navigation.mjs';
 import { buildPresetPools } from '../library-presets.mjs';
 import { trackKey } from '../library-tools.mjs';
@@ -63,4 +64,43 @@ test('only the waiting host can switch pools, even if a guest has joined concurr
     assert.equal(changeWaitingPool(room, 'b', draw), undefined);
     assert.equal(changeWaitingPool({ ...room, status: 'playing' }, 'a', draw), undefined);
     assert.deepEqual(changeWaitingPool(room, 'a', draw), { ...room, ...draw });
+});
+
+test('same room gives both players the same four ordered, distinct choices in every question', () => {
+    for (const pool of [lib.pools.get('season:2026-10'), lib.pools.get('all'), lib.pools.get('legacy'), lib.current(presets.regular)]) {
+        const draw = lib.draw(pool, pick);
+        const host = lib.resolve(draw);
+        const guest = lib.resolve(JSON.parse(JSON.stringify(draw)));
+        const choices = buildPKChoices(host, '8365');
+        assert.deepEqual(choices, buildPKChoices(guest, '8365'));
+        assert.notDeepEqual(choices, buildPKChoices(guest, '4107'));
+        const key = animeAnswerKeyFor(host.options);
+        choices.forEach((row, i) => {
+            assert.equal(row.length, 4);
+            assert.ok(row.every(Boolean));
+            assert.equal(new Set(row.map(key)).size, 4);
+            assert.ok(row.includes(host.playlist[i].animeCN || host.playlist[i].anime));
+        });
+    }
+});
+
+test('Bangumi room imports match subject IDs only and deduplicate overlapping quarters', () => {
+    const subjects = JSON.parse(readFileSync(new URL('../index_75323.json', import.meta.url))).items;
+    const all = Object.values(catalog).flat();
+    const result = matchPKIndex([...subjects, subjects[0]], all);
+    assert.equal(result.matched + result.missing, new Set(subjects.map(item => item.id)).size);
+    assert.ok(result.songs.length >= 10);
+    assert.ok(result.songs.every(s => ['OP','ED'].includes(s.type) && subjects.some(item => item.id === s.bangumiId)));
+    assert.equal(lib.current([...result.songs, ...result.songs]).songs.length, result.songs.length);
+    assert.equal(matchPKIndex([{ id: 999999999, name_cn: all[0].animeCN }], all).matched, 0);
+});
+
+test('two drafts with equal counts can replace each other without leaking source lists', () => {
+    const first = lib.draw(lib.current(presets.regular.slice(0, 20)), pick);
+    const next = lib.draw(lib.current(presets.regular.slice(20, 40)), pick);
+    const room = { host: 'a', status: 'waiting', ...first };
+    assert.equal(first.pool, next.pool);
+    const changed = changeWaitingPool(room, 'a', next);
+    assert.notDeepEqual(changed.questions, room.questions);
+    assert.deepEqual(lib.resolve(changed).playlist, pick(presets.regular.slice(20, 40), 10));
 });

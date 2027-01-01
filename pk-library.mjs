@@ -5,6 +5,42 @@ import { animeAnswerKeyFor } from './quiz-answers.mjs';
 
 export const PK_COUNT = 10;
 
+// The room and ordered playlist are shared. A per-question shuffle is independent
+// of device timing, local filters, retries and skipped questions on either side.
+export function buildPKChoices({ playlist, options }, roomId) {
+    const answerKey = animeAnswerKeyFor(options);
+    const titles = new Map();
+    for (const song of options) {
+        const title = song.animeCN || song.anime;
+        const key = answerKey(title);
+        if (title && (!titles.has(key) || title < titles.get(key))) titles.set(key, title);
+    }
+    const keys = [...titles.keys()].sort();
+    const seed = [roomId, ...playlist.map(trackKey)].join('\n');
+    return playlist.map((song, index) => {
+        const answer = song.animeCN || song.anime;
+        const correct = answerKey(answer);
+        let state = 2166136261;
+        for (const char of seed + ':' + index) state = Math.imul(state ^ char.codePointAt(0), 16777619);
+        const pick = n => {
+            state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+            return Math.floor(state / 4294967296 * n);
+        };
+        const candidates = keys.filter(key => key !== correct);
+        const choices = [];
+        for (let i = 0; i < 3; i++) choices.push(titles.get(candidates.splice(pick(candidates.length), 1)[0]));
+        choices.splice(pick(4), 0, answer);
+        return choices;
+    });
+}
+
+export function matchPKIndex(subjects, songs) {
+    const ids = new Set(subjects.map(subject => Number(subject.id)).filter(id => Number.isSafeInteger(id) && id > 0));
+    const matches = songs.filter(song => ids.has(Number(song.bangumiId)) && ['OP', 'ED'].includes(song.type));
+    const matched = new Set(matches.map(song => Number(song.bangumiId))).size;
+    return { songs: uniqueChallengePool(matches), matched, missing: ids.size - matched };
+}
+
 // The shared catalog is authoritative. Never send an imported URL or trust
 // one from a room. Keep the original numeric slots for pre-v88 rooms.
 export function createPKLibrary(legacy, catalog, presets) {

@@ -1,7 +1,8 @@
 import { animeAnswerKeyFor } from './quiz-answers.mjs?v=1';
 import { parseIndexId, fetchBangumiIndex } from './bangumi-index.mjs?v=1';
-import { SONGS, PK_SONGS } from './songs.js?v=88';
-import { createPKLibrary, PK_COUNT, changeWaitingPool } from './pk-library.mjs?v=1';
+import { SONGS, PK_SONGS } from './songs.js?v=89';
+import { createPKLibrary, PK_COUNT, changeWaitingPool, buildPKChoices } from './pk-library.mjs?v=2';
+import { setupPKMixer } from './pk-mixer.mjs?v=1';
 import { SEASONAL_POOLS } from './seasonal-pools.js?v=48';
 import { SEASONAL_COVERS } from './seasonal-covers.js?v=6';
 import { LEGACY_COVERS } from './legacy-covers.js?v=1';
@@ -2024,7 +2025,7 @@ function showView(viewName) {
         clearQuizMediaTimeout();
     }
     if (viewName !== 'library') stopLibraryPreview();
-    if (viewName !== 'game' || gameState.mode !== 'pk') {
+    if (!['game', 'recap'].includes(viewName) || gameState.mode !== 'pk') {
         roomUnsub?.();
         roomUnsub = null;
         if (viewName !== 'room') roomId = null;
@@ -2069,6 +2070,8 @@ function startMode(mode, sourceSongs = null, poolName = '') {
     gameState.maxCombo = 0;
     gameState.correctCount = 0;
     gameState.answerHistory = [];
+    gameState.skipped = new Map();
+    gameState.finished = false;
     gameState.failedQuestionSongs = [];
     gameState.recentQuestions = [];
     gameState.viewingHistory = false;
@@ -2100,6 +2103,8 @@ function startMode(mode, sourceSongs = null, poolName = '') {
 // =====================================================================
 let pkLibrary, pkPersonal, pkInitial, pkRound;
 let pkSaving = false;
+let pkEditing = false;
+let pkRoomSession = 0;
 
 function setupPKPools() {
     pkLibrary ??= createPKLibrary(PK_SONGS, QUARTER_CATALOG, PRESET_POOLS);
@@ -2134,6 +2139,19 @@ function markPKPool() {
     });
 }
 
+function renderPKPresets() {
+    const choices = [...LIBRARY_PRESETS.map(item => 'preset:' + item.id), 'all', 'legacy'];
+    $('pkPoolPresets').innerHTML = choices.map(id => pkPoolButton(pkLibrary.pools.get(id))).join('') +
+        (pkPersonal ? pkPoolButton(pkPersonal, '房主自选') : '');
+    markPKPool();
+}
+
+function showPKPoolNote() {
+    $('pkPoolNote').textContent = pkEditing
+        ? '可叠加多个目录和季度。仅匹配公共曲库，去重后满 10 首可用。切回快速选择可保留原设置。'
+        : '开局前点选即可更换，灰色曲库不足 10 首。' + (pkPersonal?.excluded ? '自选中有 ' + pkPersonal.excluded + ' 首仅本地可用，已排除。' : '');
+}
+
 function renderPKRoom(data) {
     const host = data.host === user.uid;
     const first = !pkRound;
@@ -2146,24 +2164,34 @@ function renderPKRoom(data) {
     const summary = pkRound.label + ' · ' + pkRound.count + ' 首 · ' + PK_COUNT + ' 题';
     $('pkPoolSummary').textContent = summary;
     $('pkPoolEditor').classList.toggle('hidden', !host);
-    $('pkPoolNote').textContent = host
-        ? '开局前点选即可更换，灰色曲库不足 10 首。' + (pkPersonal?.excluded ? '自选中有 ' + pkPersonal.excluded + ' 首仅本地可用，已排除。' : '')
-        : '由房主选择曲库，双方题目和顺序相同。';
+    if (!host) $('pkPoolNote').textContent = '由房主选择曲库，双方题目和选项顺序相同。';
     if (host && first) {
-        const choices = [...LIBRARY_PRESETS.map(item => 'preset:' + item.id), 'all', 'legacy'];
-        $('pkPoolPresets').innerHTML = choices.map(id => pkPoolButton(pkLibrary.pools.get(id))).join('') +
-            (pkPersonal ? pkPoolButton(pkPersonal, '我的曲库') : '');
+        renderPKPresets();
+        const session = pkRoomSession;
+        setupPKMixer({
+            library: pkLibrary, years: pickerYears, songs: builtinSongs,
+            watched: filterWatchedSongs(builtinSongs, getWatchedAnimeKeys(), true),
+            imported: getCustomSongs(),
+            isActive: () => session === pkRoomSession && !!roomId && gameState.mode !== 'pk',
+            apply: draft => selectPKPool(draft.id, draft),
+            onEdit(open) {
+                pkEditing = open;
+                $('btnStartPk').disabled = open || pkSaving || !$('p2Card').classList.contains('active');
+                showPKPoolNote();
+            }
+        });
         $('pkYear').innerHTML = pickerYears.map(year => `<option value="${year}">${year} 年</option>`).join('');
         $('pkYear').value = /^(?:year|season):(\d{4})/.exec(pkRound.id)?.[1] || pickerYears[0];
         renderPKMonths($('pkYear').value);
     }
     if (host) markPKPool();
-    $('btnStartPk').disabled = !host || !data.guest || pkSaving;
+    $('btnStartPk').disabled = !host || !data.guest || pkSaving || pkEditing;
 }
 
-async function selectPKPool(id) {
-    if (pkSaving || !roomId || !pkRound || id === pkRound.id || $('pkPoolEditor').classList.contains('hidden')) return;
-    const pool = id === pkPersonal?.id ? pkPersonal : pkLibrary.pools.get(id);
+async function selectPKPool(id, draft = null) {
+    if (pkSaving || !roomId || !pkRound || (!draft && id === pkRound.id) || $('pkPoolEditor').classList.contains('hidden')) return;
+    // Different combinations can share the same count-based current:N id.
+    const pool = draft || (id === pkPersonal?.id ? pkPersonal : pkLibrary.pools.get(id));
     const selection = pkLibrary.draw(pool, buildPlaylist);
     if (!selection) { notify('该曲库不足 10 首，请选择其他范围'); return; }
     const rid = roomId;
@@ -2174,14 +2202,23 @@ async function selectPKPool(id) {
     try {
         const result = await runTransaction(ref(db, 'rooms/' + rid),
             room => changeWaitingPool(room, user.uid, selection), { applyLocally: false });
-        if (!result.committed && roomId === rid) notify('房间状态已改变，未切换曲库');
+        if (!result.committed || roomId !== rid) {
+            if (roomId === rid) notify('房间状态已改变，未切换曲库');
+            return false;
+        }
+        if (draft) {
+            pkPersonal = draft;
+            renderPKPresets();
+            notify('已将组合应用到当前房间');
+        }
+        return true;
     } catch (error) {
         if (roomId === rid) reportPKError('更换曲库', error);
     } finally {
         if (roomId === rid) {
             pkSaving = false;
             $('pkPoolEditor').disabled = false;
-            $('btnStartPk').disabled = !$('p2Card').classList.contains('active');
+            $('btnStartPk').disabled = pkEditing || !$('p2Card').classList.contains('active');
             $('roomMsg').textContent = '';
         }
     }
@@ -2288,7 +2325,7 @@ function pkShare() {
 }
 
 async function pkStart() {
-    if (!roomId || !user || pkSaving) return;
+    if (!roomId || !user || pkSaving || pkEditing) return;
     try {
         const result = await runTransaction(ref(db, 'rooms/' + roomId), current => {
             if (!current || current.host !== user.uid || !current.guest || current.status !== 'waiting') return;
@@ -2303,6 +2340,8 @@ async function pkStart() {
 function enterRoom(rid) {
     if ($('v-lobby').classList.contains('hidden')) return;
     roomId = rid;
+    pkRoomSession++;
+    pkEditing = false;
     pkRound = null;
     pkSaving = false;
     showView('room');
@@ -2359,10 +2398,13 @@ function enterRoom(rid) {
             gameState.maxCombo = 0;
             gameState.correctCount = 0;
             gameState.answerHistory = [];
+            gameState.skipped = new Map();
+            gameState.finished = false;
             gameState.viewingHistory = false;
             gameState.playlist = round.playlist;
             gameState.optionPool = round.options;
             pkRound = round;
+            gameState.pkChoices = buildPKChoices(round, rid);
             $('singleHeader').classList.add('hidden');
             $('pkHeader').classList.remove('hidden');
             $('songInfo').classList.remove('show');
@@ -2375,7 +2417,10 @@ function enterRoom(rid) {
             gameState.opponentScore = d.scores?.[opId] || 0;
             gameState.opponentFinished = !!d.finished?.[opId];
             $('opScoreText').textContent = gameState.opponentScore;
-            if (gameState.pkFinished) renderPKResult();
+            if (gameState.pkFinished) {
+                renderPKResult();
+                if (!$('v-recap').classList.contains('hidden')) updateRecapSummary();
+            }
         }
     }, error => {
         if (rid !== roomId) return;
@@ -2665,7 +2710,10 @@ function skipUnplayableQuestion(message, failed = true) {
             gameState.failedQuestionSongs, lastPlayed);
     }
     if (replacement) gameState.playlist[gameState.questionIndex] = replacement;
-    else gameState.questionIndex++;
+    else {
+        gameState.skipped?.set(gameState.questionIndex, { guessType: gameState.guessType, message });
+        gameState.questionIndex++;
+    }
     const status = `${message}${replacement ? '，已换另一首' : '，已跳过此题'}`;
     setQuizMediaState('failed', status);
     stopQuizYT();
@@ -3061,8 +3109,8 @@ function buildWrongOptions(song, guessType) {
 
 function renderOptions(song) {
     const answer = getGuessValue(song, gameState.guessType);
-    const wrongs = buildWrongOptions(song, gameState.guessType);
-    const opts = shuffle([...wrongs, answer]);
+    const opts = gameState.mode === 'pk' ? gameState.pkChoices[gameState.questionIndex]
+        : shuffle([...buildWrongOptions(song, gameState.guessType), answer]);
     $('optionsGrid').innerHTML = '';
     opts.forEach((opt, i) => {
         const btn = document.createElement('button');
@@ -3162,6 +3210,7 @@ function handleAnswer(btn, selected) {
     const isCorrect = matchesQuizAnswer(selected, correctValue, gameState.guessType);
     const options = [...document.querySelectorAll('.opt-btn')];
     gameState.answerHistory.push({
+        questionIndex: gameState.questionIndex,
         song: gameState.currentSong,
         guessType: gameState.guessType,
         correctValue: correctValue,
@@ -3406,6 +3455,8 @@ function renderPKResult() {
 }
 
 function endGame() {
+    if (gameState.finished) return;
+    gameState.finished = true;
     gameState.audioPrefetch?.cancel(true);
     $('endModal').classList.add('show');
     const answeredTotal = gameState.answerHistory.length;
@@ -3450,6 +3501,69 @@ function restartGame() {
         startMode(gameState.gameMode);
     }
     else showView('menu');
+}
+
+function updateRecapSummary() {
+    const pk = gameState.mode === 'pk';
+    const score = pk ? (gameState.opponentFinished ? '比分 ' : '等待对手 · ') +
+        gameState.score + ' : ' + gameState.opponentScore : '单人挑战';
+    $('recapSummary').textContent = score + ' · 答对 ' + gameState.correctCount + ' / ' + gameState.answerHistory.length;
+}
+
+function recapRows(state) {
+    const answers = new Map(state.answerHistory.map(record => [record.questionIndex, record]));
+    return state.playlist.map((song, index) => {
+        const answer = answers.get(index);
+        const skipped = state.skipped?.get(index);
+        const type = answer?.guessType || skipped?.guessType || 'anime';
+        return {
+            song, index, type, result: !answer ? 'skip' : answer.isCorrect ? 'correct' : 'wrong',
+            answer: answer?.correctValue || getGuessValue(song, type),
+            picked: answer?.selected, reason: skipped?.message || '音频不可用'
+        };
+    });
+}
+
+function openRecap() {
+    if (!gameState.finished) return;
+    $('endModal').classList.remove('show');
+    showView('recap');
+    updateRecapSummary();
+    const rows = recapRows(gameState);
+    const states = { all: '全部', correct: '答对', wrong: '答错', skip: '跳过' };
+    const modes = { anime: '猜番剧', song: '猜歌名', artist: '猜歌手' };
+    $('recapFilters').innerHTML = Object.entries(states).map(([key, label]) => {
+        const count = key === 'all' ? rows.length : rows.filter(row => row.result === key).length;
+        return `<button type="button" data-recap-filter="${key}" aria-pressed="${key === 'all'}" ${count ? '' : 'disabled'}>${label} ${count}</button>`;
+    }).join('');
+    $('recapList').innerHTML = rows.map(({ song, index, type, result, answer, picked, reason }) => {
+        const key = escapeHTML(trackKey(song));
+        const title = escapeHTML(song.titleCN || song.title);
+        const anime = escapeHTML(animeLabel(song));
+        const info = [song.artist, song.season && seasonLabel(song.season)].filter(Boolean).join(' · ');
+        const response = result === 'wrong' ? '你选了 ' + escapeHTML(picked) :
+            result === 'skip' ? escapeHTML(reason) : '';
+        return `<li class="recap-card" data-result="${result}">
+            <div class="recap-line"><strong>第 ${index + 1} 题</strong><span>${modes[type]}</span><b>${states[result]}</b></div>
+            <div class="recap-track">
+                <div class="library-poster" data-cover-song-key="${key}"><img alt="" loading="lazy" decoding="async"><span aria-hidden="true">♪</span></div>
+                <div><h3>${anime}</h3><p><span class="library-track-type">${escapeHTML(song.type || '曲目')}</span> ${title}</p>
+                    <small>${escapeHTML(info)}</small></div>
+            </div>
+            <div class="recap-response"><div><strong>正确答案 · ${escapeHTML(answer)}</strong>${response ? '<p>' + response + '</p>' : ''}</div>
+                <button class="library-mini-btn library-preview-btn" type="button" data-action="previewSong" data-song-key="${key}" aria-label="试听 ${title}">试听</button>
+            </div>
+        </li>`;
+    }).join('');
+    observeLibraryCovers($('recapList'));
+    $('recapTitle').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+}
+
+function backToResult() {
+    showView('game');
+    $('endModal').classList.add('show');
+    $('endModal').querySelector('[data-action="showRecap"]').focus();
 }
 
 function closeDetailModal() {
@@ -4513,7 +4627,9 @@ document.addEventListener('keydown', (e) => {
         if (settingsOpen) { closeSettings(); return; }
         if (detailOpen) { closeDetailModal(); return; }
         if (endOpen) { $('endModal').classList.remove('show'); showView('menu'); return; }
+        if (!$('v-recap').classList.contains('hidden')) { backToResult(); return; }
     }
+    if (endOpen) return;
 
     // Don't intercept gameplay shortcuts when the user is typing.
     const tag = document.activeElement?.tagName;
@@ -4687,6 +4803,8 @@ document.addEventListener('click', (e) => {
             if (!$('skipAudioBtn').hidden) skipUnplayableQuestion('已换歌', false);
             break;
         case 'retryQuestionAudio': retryQuestionAudio(); break;
+        case 'showRecap': openRecap(); break;
+        case 'backToResult': backToResult(); break;
         case 'restartGame': restartGame(); break;
         case 'clearRecords': clearRecords(); break;
         case 'goHome': $('endModal').classList.remove('show'); showView('menu'); break;
@@ -4857,6 +4975,14 @@ function shiftHomeAnime(group, delta) {
 }
 
 $('inlineDetailHost').appendChild($('animeDetailModal'));
+$('recapFilters').addEventListener('click', event => {
+    const target = event.target.closest('[data-recap-filter]');
+    if (!target || target.disabled) return;
+    stopLibraryPreview();
+    const filter = target.dataset.recapFilter;
+    $('recapFilters').querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button === target)));
+    $('recapList').querySelectorAll('li').forEach(row => { row.hidden = filter !== 'all' && row.dataset.result !== filter; });
+});
 renderHomeAnimeGallery();
 initSakura();
 initFilters();
