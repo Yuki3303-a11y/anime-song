@@ -1081,9 +1081,9 @@ input[type="range"]::-webkit-slider-thumb {
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    transition: background-color 0.25s var(--ease), border-color 0.25s var(--ease), color 0.25s var(--ease), transform 0.25s var(--ease), opacity 0.25s var(--ease);
+    transition: transform 0.12s var(--ease);
     text-align: left;
-    animation: optIn 0.3s var(--ease) backwards;
+    animation: optIn 0.09s var(--ease) backwards;
     position: relative;
     line-height: 1.4;
     backdrop-filter: blur(8px);
@@ -2891,6 +2891,8 @@ body {
 #librarySourceEditor[open] > summary::after { transform: translateY(-25%) rotate(225deg); }
 #librarySourceEditor > summary:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
 #librarySourceHost { padding: 12px 14px; border-top: 1px solid var(--border); background: var(--bg-card); }
+#rankLaunch { margin-bottom: 10px; }
+body:has(#rankEditor) { overflow: hidden; }
 .library-tools-menu .library-section-links { margin: 8px 0 0; }
 .library-season-tab, .settings-chip { border-radius: 0; border-color: var(--text-primary); }
 .settings-chip.active { background: var(--pink); border-color: var(--text-primary); }

@@ -2,6 +2,7 @@
 const normalizedName = value => String(value || '').normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
 
 export function animeKey(song) {
+    if (song?.origin === 'personal' && song.personalId) return 'anime:personal-' + song.personalId;
     if (Number.isInteger(Number(song?.anilistId)) && Number(song.anilistId) > 0) {
         return `anilist:${Number(song.anilistId)}`;
     }

@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://itunes.apple.com" crossorigin>
     <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
     <link rel="dns-prefetch" href="https://api.bgm.tv">
-    <link rel="stylesheet" href="style.css?v=91">
+    <link rel="stylesheet" href="style.css?v=96">
 </head>
 <body>
     <a class="skip-link" href="#mainContent">跳到主要内容</a>
@@ -163,6 +163,7 @@
                         </summary>
                         <div id="librarySourceHost">
                             <div id="sourceControls">
+                                <button type="button" id="rankLaunch" class="settings-chip" data-action="rankLibrary">曲库筛选 · 排行与手动调整</button>
                                 <div class="settings-chips settings-chips-wrap" id="sourceChips" aria-label="曲库大类"></div>
                                 <div id="officialSourceGroup" class="source-subgroup hidden">
                                     <div class="settings-label">官方曲库范围</div>
@@ -293,6 +294,7 @@
                                 <button type="button" id="pkQuickTab" aria-pressed="true" aria-controls="pkQuick">快速选择</button>
                                 <button type="button" id="pkMixTab" aria-pressed="false" aria-controls="pkMix">自由组合</button>
                                 <button type="button" id="pkIndexTab" aria-controls="pkMix">Bangumi 导入</button>
+                                <button type="button" id="pkRankTab" data-action="rankLibrary" data-value="pk">曲库筛选</button>
                             </div>
                             <div id="pkQuick">
                                 <div id="pkPoolPresets" class="pk-pool-buttons"></div>
@@ -536,7 +538,7 @@
                 <div class="settings-count" id="filterCount"></div>
                 <div class="settings-group personal-backup-section">
                     <div class="settings-label">个人数据备份</div>
-                    <p class="library-filter-hint">备份导入歌曲、追番、曲库组合、成绩与设置。换浏览器或网址时可恢复。</p>
+                    <p class="library-filter-hint">备份导入歌曲、个人曲目资料、追番、曲库组合、成绩与设置。本机音频不随备份迁移。</p>
                     <div class="personal-backup-buttons">
                         <button type="button" class="settings-chip" data-action="exportPersonalData">导出完整备份</button>
                         <button type="button" class="settings-chip" data-action="choosePersonalBackup">选择备份恢复</button>
@@ -626,6 +628,6 @@
     <div id="notif" class="notif" role="status" aria-live="polite"></div>
 
     <div id="ytPlayerContainer" style="position:fixed;top:0;left:0;width:360px;height:200px;transform:scale(0.001);transform-origin:top left;pointer-events:none;"><div id="ytPlayerEl"></div></div>
-    <script type="module" src="app.js?v=91"></script>
+    <script type="module" src="app.js?v=96"></script>
 </body>
 </html>

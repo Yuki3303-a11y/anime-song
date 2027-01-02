@@ -96,15 +96,18 @@ test('iTunes returns its first verified recording without waiting for a hung spe
 test('YouTube buffering leaves pause available and PAUSED synchronizes playback state', () => {
     const element = { innerHTML: '', classList: { add() {}, remove() {} } };
     const states = [];
+    let deadlines = 0;
     const ctx = { quizYT: { active: true }, gameState: { isPlaying: false },
         YT: { PlayerState: { PLAYING: 1, BUFFERING: 3, PAUSED: 2, CUED: 5, ENDED: 0 } },
         ytPlayer: { getCurrentTime: () => 12 }, $: () => element, clearTimeout() {}, stopQuizProgress() {},
-        armQuizMediaTimeout() {}, setQuizMediaState: state => states.push(state) };
+        armQuizMediaTimeout() { deadlines++; }, setQuizMediaState: state => states.push(state) };
     vm.createContext(ctx);
     vm.runInContext(app.slice(app.indexOf('function onYtStateChange('), app.indexOf('    if (libraryPreviewSession.activeKey', app.indexOf('function onYtStateChange('))) + '}', ctx);
     ctx.onYtStateChange({ data: 3 });
     assert.equal(ctx.gameState.isPlaying, true);
     assert.equal(states.at(-1), 'buffering');
+    ctx.onYtStateChange({ data: 3 });
+    assert.equal(deadlines, 1, 'repeated buffering must not keep extending the playback deadline');
     ctx.onYtStateChange({ data: 2 });
     assert.equal(ctx.gameState.isPlaying, false);
     assert.equal(states.at(-1), 'ready');

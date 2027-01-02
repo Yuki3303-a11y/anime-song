@@ -1,6 +1,7 @@
 import { animeAnswerKeyFor } from './quiz-answers.mjs?v=1';
 import { parseIndexId, fetchBangumiIndex } from './bangumi-index.mjs?v=1';
-import { SONGS, PK_SONGS } from './songs.js?v=91';
+import { SONGS, PK_SONGS } from './songs.js?v=96';
+import { createRankCatalog, rankedSongs } from './library-ranking.mjs?v=3';
 import { createPKLibrary, PK_COUNT, changeWaitingPool, buildPKChoices, canRematch, makeRematchDraw, restartPKRoom, encodePKReview, decodePKReview } from './pk-library.mjs?v=4';
 import { setupPKMixer } from './pk-mixer.mjs?v=3';
 import { SEASONAL_POOLS } from './seasonal-pools.js?v=48';
@@ -11,11 +12,13 @@ import { PRESET_SEASON_RANKS } from './preset-ranks.js?v=1';
 import { LIBRARY_PRESETS, getPresetId, buildPresetPools } from './library-presets.mjs?v=1';
 import { ANIME_QUESTION_CONTEXT, ANIME_PREMIERE_YEARS } from './anime-question-context.mjs?v=3';
 import { buildQuarterCatalog, sourceSelection, sourceFromSelection, selectMixedSongs, createPreviewSession, searchLibraryTracks, groupLibrarySongs, sortAnimeByHeat } from './library-navigation.mjs?v=9';
-import { animeKey, trackKey, filterWatchedSongs, putAudioCheck, putFeedback, createCatalogHistory, migrateLegacySongSelection } from './library-tools.mjs?v=6';
+import { animeKey, trackKey, filterWatchedSongs, putAudioCheck, putFeedback, createCatalogHistory, migrateLegacySongSelection } from './library-tools.mjs?v=7';
 import { PREVIOUS_CATALOG_KEYS } from './catalog-key-history.mjs?v=2';
 import { rankAudioCandidates, uniqueChallengePool, challengeTrackKey, audioSearchQueries, pickReplacementSong } from './audio-selection.mjs?v=10';
-import { normalizeImportedSong, createPersonalBackup, parsePersonalBackup, restorePersonalBackup, describePersonalBackup } from './personal-backup.mjs?v=5';
-import { createAudioPrefetch } from './audio-prefetch.mjs?v=1';
+import { normalizeImportedSong, createPersonalBackup, parsePersonalBackup, restorePersonalBackup, describePersonalBackup } from './personal-backup.mjs?v=8';
+import { createPersonalTracks } from './personal-tracks.mjs?v=1';
+import { createAudioPrefetch, preparationBudget, preparedIndex, prioritizePrepared } from './audio-prefetch.mjs?v=3';
+import { createQuizBuffer } from './quiz-buffer.mjs?v=2';
 
 const QUARTER_CATALOG = buildQuarterCatalog(SONGS, SEASONAL_POOLS);
 const publishedSeasons = Object.keys(QUARTER_CATALOG).sort().reverse();
@@ -106,7 +109,8 @@ const $ = id => document.getElementById(id);
 function escapeHTML(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-const audio = $('audioEl');
+let audio = $('audioEl');
+const quizBuffer = createQuizBuffer();
 const progressFill = $('progressFill');
 
 // =====================================================================
@@ -190,6 +194,7 @@ try {
         const saved = JSON.parse(raw);
         gameState.questionCount = saved.questionCount;
         filterState.types = new Set(saved.types);
+        filterState.ranked = saved.ranked;
         filterState.source = saved.source?.startsWith('season:') && !QUARTER_CATALOG[saved.source.slice(7)] ? null : saved.source;
         if (filterState.source === 'legacy') {
             filterState.mix = { legacy: true, seasons: [], imported: false, watched: false };
@@ -201,7 +206,7 @@ try {
 } catch { /* Ignore invalid saved preferences; keep defaults. */ }
 function saveGameSettings() {
     try { localStorage.setItem('game_settings_v1', JSON.stringify({ questionCount: gameState.questionCount,
-        types: [...filterState.types], source: filterState.source })); } catch {}
+        types: [...filterState.types], source: filterState.source, ranked: filterState.ranked })); } catch {}
 }
 
 const PERSONAL_KEYS = {
@@ -270,17 +275,19 @@ function saveAudioSourcePref(value) {
 
 function updateFilterCount() {
     saveGameSettings();
-    const pool = uniqueChallengePool(getFilteredSongs());
+    const available = getFilteredSongs();
+    const pool = uniqueChallengePool(available);
     const count = pool.length;
     const presetId = getPresetId(filterState.source);
     const preset = LIBRARY_PRESETS.find(item => item.id === presetId);
     $('filterCount').textContent = `${preset ? `${preset.label} · ` : ''}共 ${count} 首可选`;
     const selected = sourceSelection(filterState.source);
-    const sourceName = preset?.label || (selected.group === 'mix' ? '自由组合' : selected.group === 'all' ? '全部歌曲' : selected.group === 'custom' ? '我的导入' :
+    const sourceName = filterState.source === 'ranked' ? ['热度筛选','评分筛选','自选曲库'][filterState.ranked.method] :
+        preset?.label || (selected.group === 'mix' ? '自由组合' : selected.group === 'all' ? '全部歌曲' : selected.group === 'custom' ? '我的导入' :
         selected.official === 'season' ? `${selected.season.slice(0, 4)} 年 ${Number(selected.season.slice(5))} 月番剧` : '全部季度番剧');
     $('menuSourceSummary').textContent = `${sourceName}${filterState.watchedOnly ? ' · 仅追番' : ''} · ${new Set(pool.map(animeKey)).size} 部 / ${count} 首`;
     $('librarySourceStatus').textContent = $('menuSourceSummary').textContent;
-    const homeRange = !filterState.types.size && !filterState.watchedOnly
+    const homeRange = filterState.source !== 'ranked' && !filterState.types.size && !filterState.watchedOnly
         ? (selected.group === 'all' ? 'all' : presetId) : null;
     document.querySelectorAll('[data-action="applyPreset"]').forEach(button => {
         const active = button.dataset.value === homeRange;
@@ -290,6 +297,7 @@ function updateFilterCount() {
     });
     $('homePresetSummary').textContent = homeRange ? '已应用' : '';
     updateHomeHero(pool);
+    warmHomeDraw(available);
     if (typeof selectedLibraryTab !== 'undefined' && selectedLibraryTab === 'current' &&
         !$('v-library').classList.contains('hidden')) renderCurrentLibrary();
 }
@@ -481,6 +489,8 @@ function onYtError(e) {
 
     // Quiz YouTube fallback — skip this question
     if (quizYT.active) {
+        const id = e.target?.getVideoData?.().video_id;
+        if (quizYT.paused || (id && id !== quizYT.videoId)) return;
         recoverQuestionAudio(`YouTube播放失败：${reason}`);
         return;
     }
@@ -504,7 +514,7 @@ function onYtError(e) {
                 ytLink.style.display = '';
             }
             const song = gameState.currentSong;
-            fetchAudio(song.title, song.artist, song.anime).then(result => {
+            fetchAudio(song.title, song.artist, song.anime, song.type, null, song).then(result => {
                 if (!$('animeDetailModal').classList.contains('show')) return;
                 const url = result?.url;
                 const playerEl = $('fullPlayer');
@@ -555,6 +565,12 @@ function onYtAutoplayBlocked() {
 function onYtStateChange(e) {
     // Quiz YouTube fallback — update quiz player UI
     if (quizYT.active) {
+        const id = e.target?.getVideoData?.().video_id;
+        if (id && quizYT.videoId && id !== quizYT.videoId) return;
+        if (quizYT.paused && (e.data === YT.PlayerState.BUFFERING || e.data === YT.PlayerState.PLAYING)) {
+            ytPlayer?.pauseVideo?.();
+            return;
+        }
         if (e.data === YT.PlayerState.PLAYING) {
             setQuizMediaState('playing', '正在播放 · YouTube源');
             $('playIcon').innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
@@ -570,7 +586,11 @@ function onYtStateChange(e) {
         } else if (e.data === YT.PlayerState.BUFFERING) {
             gameState.isPlaying = true; // keep pause available while the stream buffers
             setQuizMediaState('buffering', '正在缓冲 · YouTube源');
-            armQuizMediaTimeout('YouTube持续缓冲超时', 10000, true);
+            // Repeated BUFFERING events must not keep extending a stalled start.
+            if (!quizYT.waiting) {
+                quizYT.waiting = true;
+                armQuizMediaTimeout('YouTube持续缓冲超时', 10000, true);
+            }
         } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED) {
             gameState.isPlaying = false;
             clearTimeout(quizYT.timer);
@@ -957,17 +977,16 @@ async function searchAndLoadFullSong(song) {
     const wave = $('fpWave');
     if (wave) wave.classList.remove('active');
 
-    const lastAudio = gameState.lastAudioResult;
-
-    // B站 source: play full song via <audio> (no YouTube embed)
-    if (lastAudio && lastAudio.source === 'bilibili') {
+    const lastAudio = song.origin === 'personal' ? await personalTracks.audio(song) : gameState.lastAudioResult;
+    if (song.origin === 'personal' && !lastAudio) return;
+    if (lastAudio && ['local', 'bilibili'].includes(lastAudio.source)) {
         if (!$('animeDetailModal').classList.contains('show')) return;
         const biliUrl = lastAudio.url;
         playerEl.style.display = '';
         fpUseAudio = true;
         audio.src = biliUrl;
         $('fpTitle').textContent = `${song.titleCN || song.title} — ${song.artist}`;
-        $('fpSource').textContent = '(B站源)';
+        $('fpSource').textContent = '(' + sourceLabel(lastAudio.source) + ')';
         const yl = $('fpYtLink'); if (yl) yl.style.display = 'none';
         return;
     }
@@ -1172,12 +1191,26 @@ applyPlayerVolume();
 // =====================================================================
 const CUSTOM_SONGS_KEY = 'custom_songs_v1';
 
+// Storage may be blocked by browser privacy settings, even on first access.
+const personalTracks = (() => {
+    try { return createPersonalTracks(localStorage); }
+    catch {
+        return createPersonalTracks({
+            getItem: () => null,
+            setItem() { throw new Error('浏览器已限制本站存储，无法保存个人曲库。'); }
+        });
+    }
+})();
 let _customSongsCache = null;
 
-function getCustomSongs() {
+function getCustomSongs(includePersonal = false) {
+    if (includePersonal) return getCustomSongs().concat(personalTracks.playable());
     if (_customSongsCache) return _customSongsCache;
     try { _customSongsCache = JSON.parse(localStorage.getItem(CUSTOM_SONGS_KEY) || '[]'); }
-    catch (e) { console.error('[CustomSongs] getCustomSongs:', e); _customSongsCache = []; }
+    catch (e) {
+        if (e.name !== 'SecurityError') console.error('[CustomSongs] getCustomSongs:', e);
+        _customSongsCache = [];
+    }
     return _customSongsCache;
 }
 
@@ -1196,11 +1229,16 @@ function removeCustomSong(index) {
 }
 
 function getAllSongs() {
-    return [...builtinSongs, ...getCustomSongs()];
+    return [...builtinSongs, ...getCustomSongs(true)];
 }
 
 function getFilteredSongs() {
-    const customSongs = getCustomSongs();
+    const customSongs = getCustomSongs(true);
+    if (filterState.source === 'ranked') {
+        const pool = rankedSongs(buildRankingCatalog(), filterState.ranked);
+        return filterWatchedSongs(pool.filter(song => !filterState.types.size || filterState.types.has(song.type)),
+            getWatchedAnimeKeys(), filterState.watchedOnly);
+    }
     if (filterState.source?.startsWith('preset:')) {
         const pool = PRESET_POOLS[getPresetId(filterState.source)] || [];
         return filterWatchedSongs(pool.filter(song => !filterState.types.size || filterState.types.has(song.type)),
@@ -1715,7 +1753,7 @@ function showAnimeDetail(song, { auto = false } = {}) {
     modal.classList.add('show');
     if (!auto) modal.querySelector('.detail-close')?.focus();
 
-    if (!auto || !localCover) fetchAnimeDetail(animeLabel(song)).then(detail => {
+    if (song.origin !== 'personal' && (!auto || !localCover)) fetchAnimeDetail(animeLabel(song)).then(detail => {
         if (!detail || requestId !== detailRequestId || !modal.classList.contains('show')) return;
         const detailCover = localCover || detail.image;
         if (detailCover) {
@@ -2016,11 +2054,21 @@ function animateScore(element, newValue) {
 // View Navigation
 // =====================================================================
 function showView(viewName) {
+    gameState.plans = viewName === 'game' ? new Map() : null;
+    gameState.returningToQuestion = false;
+    gameState.upcomingStarted = false;
+    gameState.deferred = new Set();
     gameState.audioPrefetch?.cancel(true);
     if (viewName !== 'game' && $('animeDetailModal').classList.contains('show')) closeDetailModal();
     if (viewName !== 'library' && libraryPreviewSession.activeKey) stopLibraryPreview();
     if (viewName !== 'game') {
         gameState.fetchGeneration++;
+        gameState.mediaState = 'idle';
+        if (audio.getAttribute('src')) {
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+        }
         stopQuestionLoad();
         clearQuizMediaTimeout();
     }
@@ -2053,7 +2101,11 @@ function showView(viewName) {
         setupPKPools();
         connectFirebase();
     }
-    if (viewName === 'menu') updateHomeHero(undefined, true);
+    if (viewName === 'menu') {
+        const pool = getFilteredSongs();
+        updateHomeHero(uniqueChallengePool(pool), true);
+        warmHomeDraw(pool);
+    }
 }
 
 // =====================================================================
@@ -2079,26 +2131,38 @@ function startMode(mode, sourceSongs = null, poolName = '') {
     gameState.failedQuestionSongs = [];
     gameState.recentQuestions = [];
     gameState.viewingHistory = false;
-    const pool = sourceSongs || getFilteredSongs();
+    const available = sourceSongs || getFilteredSongs();
+    const pool = mode === 'artist' ? available.filter(song => song.origin !== 'personal' || song.artist?.trim()) : available;
+    if (available.length && !pool.length) {
+        notify('这些歌曲还没有歌手资料，请先在个人曲库补充。');
+        return;
+    }
     if (pool.length === 0) {
         notify(filterState.watchedOnly ? '追番曲库为空，请先在「我的曲库」标记追番' : '曲库为空，请调整筛选条件');
         return;
     }
-    gameState.activePool = pool;
-    const keyForTitle = animeAnswerKeyFor(pool);
-    const enoughAnime = new Set(pool.map(song => keyForTitle(animeLabel(song)))).size >= 4;
-    const enoughArtists = new Set(pool.map(s => s.artist)).size >= 4;
+    const draft = gameState.homeDraw;
+    gameState.homeDraw = null;
+    const reuse = draft && draft.count === gameState.questionCount && draft.pool.length === pool.length &&
+        pool.every((song, i) => draft.pool[i] === song);
+    gameState.activePool = reuse ? draft.pool : pool;
+    const keyForTitle = animeAnswerKeyFor(gameState.activePool);
+    const enoughOptions = reuse ? draft.enoughOptions :
+        new Set(pool.map(song => keyForTitle(animeLabel(song)))).size >= 4 &&
+        new Set(pool.map(s => s.artist).filter(Boolean)).size >= 4;
     const seasonDistractors = !sourceSongs && filterState.source?.startsWith('season:')
         ? (QUARTER_CATALOG[filterState.source.slice(7)] || []).filter(song => !filterState.types.size || filterState.types.has(song.type))
         : null;
-    gameState.optionPool = pool.length >= 4 && enoughAnime && enoughArtists ? pool : (seasonDistractors || getAllSongs());
-    gameState.playlist = buildPlaylist(pool, gameState.questionCount);
+    gameState.optionPool = enoughOptions ? gameState.activePool : (seasonDistractors || getAllSongs());
+    gameState.playlist = reuse ? draft.songs : buildPlaylist(pool, gameState.questionCount);
     $('singleHeader').classList.remove('hidden');
     $('pkHeader').classList.add('hidden');
     $('comboArea').innerHTML = '';
     $('songInfo').classList.remove('show');
     $('totalQ').textContent = gameState.playlist.length;
     showView('game');
+    if (reuse && draft.options && gameState.gameMode === 'anime')
+        gameState.plans.set(draft.songs[0], { type: 'anime', options: draft.options });
     loadQuestion();
 }
 
@@ -2113,8 +2177,8 @@ let pkRoomSession = 0;
 function setupPKPools() {
     pkLibrary ??= createPKLibrary(PK_SONGS, QUARTER_CATALOG, PRESET_POOLS);
     const source = filterState.source;
-    const personal = filterState.watchedOnly || filterState.types.size > 0 || source === 'mix' || source === 'custom';
-    pkPersonal = personal ? pkLibrary.current(getFilteredSongs()) : null;
+    const personal = filterState.watchedOnly || filterState.types.size > 0 || source === 'mix' || source === 'custom' || source === 'ranked';
+    pkPersonal = personal ? pkLibrary.current(getFilteredSongs().filter(song => song.origin !== 'personal')) : null;
     const preferred = pkPersonal || pkLibrary.pools.get(source) || pkLibrary.pools.get('all');
     pkInitial = preferred.songs.length >= PK_COUNT ? preferred : pkLibrary.pools.get('all');
     $('pkLobbyPool').textContent = (preferred !== pkInitial ? '当前曲库可联机歌曲不足 10 首，改用' : '') +
@@ -2395,6 +2459,7 @@ function enterRoom(rid) {
     if ($('v-lobby').classList.contains('hidden')) return;
     roomId = rid;
     pkRoomSession++;
+    pkRankSettings = null;
     pkEditing = false;
     pkRound = null;
     pkSaving = false;
@@ -2514,30 +2579,113 @@ function checkInvite() {
 // =====================================================================
 // Game Core
 // =====================================================================
+// No network activity on the menu. Discard the draft if the pool or the
+// question count has changed by the time the player presses Start.
+let draftTimer;
+function warmHomeDraw(pool) {
+    clearTimeout(draftTimer);
+    gameState.homeDraw = null;
+    draftTimer = setTimeout(() => {
+        if ($('v-menu').classList.contains('hidden') || !pool.length) return;
+        const count = gameState.questionCount;
+        const titleKey = animeAnswerKeyFor(pool);
+        const enoughOptions = new Set(pool.map(s => titleKey(animeLabel(s)))).size >= 4 &&
+            new Set(pool.map(s => s.artist).filter(Boolean)).size >= 4;
+        const songs = buildPlaylist(pool, count);
+        const options = enoughOptions ? shuffle([...scoreOptions(songs[0], 'anime', pool), animeLabel(songs[0])]) : null;
+        gameState.homeDraw = { pool, count, songs, options, enoughOptions };
+    }, 180);
+}
+
+function usablePrepared(song, result) {
+    return !!result?.url && !isRejectedAudio(song, result) &&
+        !(result.source === 'youtube' && Date.now() < (gameState.youtubeUnavailableUntil || 0));
+}
+
+function primeNextPlayer() {
+    const { playlist, questionIndex, audioPrefetch, viewingHistory, finished } = gameState;
+    const next = playlist[preparedIndex(gameState, questionIndex + 1, usablePrepared)];
+    const result = !viewingHistory && !finished && next && audioPrefetch.peek(next);
+    if (!gameState.upcomingStarted || !usablePrepared(next, result)) return quizBuffer.clear();
+    quizBuffer.prime(next, result, navigator.connection);
+    if (!ytReady && !youtubeApiPromise && playlist.slice(questionIndex + 1, questionIndex + 4)
+        .some(song => audioPrefetch.peek(song)?.source === 'youtube')) {
+        ensureYouTubeAPI().catch(() => {});
+    }
+}
+
+// Only warm the player API, never start a second embed or select a video here.
+function warmEmbeddedPlayer(song) {
+    if (ytReady || youtubeApiPromise || navigator.connection?.saveData ||
+        audioSourcePref === 'bilibili-only' || song.origin === 'personal' ||
+        !song.youtubeVideoId || song.itunesPreviewUrl || Date.now() < (gameState.youtubeUnavailableUntil || 0)) return;
+    ensureYouTubeAPI().catch(() => {});
+}
+
+function prepareUpcoming() {
+    const { playlist, questionIndex, audioPrefetch, viewingHistory, finished, mode, plans } = gameState;
+    if (!plans || !audioPrefetch || viewingHistory || finished) return;
+    const { depth, concurrency } = preparationBudget(navigator.connection, matchMedia('(pointer:coarse)').matches);
+    const upcoming = playlist.slice(questionIndex + 1, questionIndex + 1 + depth);
+    audioPrefetch.plan(upcoming.map(song => [song, song]), concurrency);
+    if (upcoming.length) warmEmbeddedPlayer(upcoming[0]);
+    primeNextPlayer();
+    if (mode !== 'single') return;
+    // Split heavy distractor scoring across idle periods. Never write a draft
+    // to a new round, or change the options of a question already on screen.
+    const queue = playlist.slice(questionIndex + 1, questionIndex + 2 + depth);
+    const build = () => {
+        if (plans !== gameState.plans || gameState.viewingHistory || gameState.finished) return;
+        const song = queue.shift();
+        if (song !== gameState.currentSong && !plans.has(song)) questionPlan(song);
+        if (queue.length) schedule();
+    };
+    const schedule = () => window.requestIdleCallback ? window.requestIdleCallback(build, { timeout: 300 }) : setTimeout(build, 24);
+    if (queue.length) schedule();
+}
+
+function questionPlan(song) {
+    const plans = gameState.plans;
+    if (plans.has(song)) return plans.get(song);
+    let type = gameState.gameMode === 'mixed' ? ['anime', 'song', 'artist'][Math.floor(Math.random() * 3)] : gameState.gameMode;
+    if (type === 'artist' && song.origin === 'personal' && !song.artist) type = 'anime';
+    const options = shuffle([...buildWrongOptions(song, type), getGuessValue(song, type)]);
+    const plan = { type, options };
+    plans.set(song, plan);
+    return plan;
+}
+
 function setQuizMediaState(state, message) {
     gameState.mediaState = state;
-    if (state === 'playing' && gameState.mode === 'single' && !gameState.viewingHistory) {
+    if (state === 'playing' && gameState.mode === 'single' && !gameState.viewingHistory && !gameState.isLocked) {
         recordLocalAudioCheck(gameState.currentSong, 'played', gameState.lastAudioResult?.source || '');
         noteSourceSuccess(gameState.currentSong, gameState.lastAudioResult?.source);
-        const next = gameState.audioPrefetch && gameState.playlist[gameState.questionIndex + 1];
-        if (next && gameState.audioPrefetch && !navigator.connection?.saveData) {
-            gameState.audioPrefetch.schedule(audioResultKey(next.title, next.artist, next.anime, next.type, audioSourcePref),
-                { song: next, preference: audioSourcePref });
-        }
+    }
+    if ((state === 'playing' || state === 'ready' || state === 'awaiting-play') &&
+        !gameState.viewingHistory && gameState.audioPrefetch && !gameState.upcomingStarted) {
+        gameState.upcomingStarted = true;
+        prepareUpcoming();
     }
     const status = $('playerStatus');
     if (status) {
         status.textContent = message || '';
         status.dataset.state = state;
-        if (state === 'searching') { gameState.audioLoadStartedAt = Date.now(); delete status.dataset.loadMs; status.title = ''; }
+        if (state === 'searching') {
+            gameState.audioLoadStartedAt = Date.now();
+            delete status.dataset.loadMs;
+            delete status.dataset.progressMs;
+            status.title = '';
+        }
         if ((state === 'ready' || state === 'playing') && !status.dataset.loadMs && gameState.audioLoadStartedAt) {
             status.dataset.loadMs = String(Date.now() - gameState.audioLoadStartedAt);
             status.title = `本题音源就绪耗时 ${(Number(status.dataset.loadMs) / 1000).toFixed(2)} 秒`;
         }
+        if (state === 'playing' && !status.dataset.progressMs && gameState.audioLoadStartedAt &&
+            !gameState.viewingHistory && !gameState.isLocked) measureQuizProgress(status);
     }
     const canPlay = state === 'awaiting-play' || state === 'ready' || state === 'playing' || (state === 'buffering' && gameState.isPlaying);
     const canAnswer = state === 'ready' || state === 'playing';
-    if (canAnswer && gameState.mode === 'single' && !gameState.viewingHistory && gameState.recentQuestions) {
+    if (canAnswer && gameState.mode === 'single' && !gameState.isLocked && !gameState.viewingHistory && gameState.recentQuestions) {
         recordPresentedQuestion();
     }
     const playButton = $('playBtn');
@@ -2552,9 +2700,28 @@ function setQuizMediaState(state, message) {
     if (skipButton) skipButton.hidden = gameState.mode !== 'single' || gameState.isLocked ||
         !['searching', 'switching', 'buffering', 'awaiting-play'].includes(state);
     if (canAnswer || state === 'awaiting-play') {
+        if (gameState.lastAudioResult?.source === 'youtube') quizYT.waiting = false;
         clearQuizMediaTimeout();
         stopQuestionLoad();
     }
+}
+
+// A ready/playing event can precede an advancing media clock. Sample only
+// until the first positive position, without logging track IDs or sending data.
+function measureQuizProgress(status) {
+    const generation = gameState.fetchGeneration;
+    const start = gameState.audioLoadStartedAt;
+    const deadline = Date.now() + 3000;
+    const sample = () => {
+        if (generation !== gameState.fetchGeneration || gameState.mediaState !== 'playing' ||
+            gameState.isLocked || gameState.viewingHistory || status.dataset.progressMs) return;
+        const position = quizYT.active ? ytPlayer?.getCurrentTime?.() : audio.currentTime;
+        if (position > 0) {
+            status.dataset.progressMs = String(Date.now() - start);
+            status.title += ' · 到播放进度启动 ' + status.dataset.progressMs + ' 毫秒';
+        } else if (Date.now() < deadline) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
 }
 
 let quizMediaTimeout = null;
@@ -2568,9 +2735,9 @@ function stopQuestionLoad() {
 }
 
 function startQuestionLoad() {
-    if (gameState.mode !== 'single' || gameState.questionLoad) return;
+    if (gameState.questionLoad) return;
     const controller = new AbortController();
-    const timer = setTimeout(() => skipUnplayableQuestion('音频等待超时'), 15000);
+    const timer = gameState.mode === 'single' ? setTimeout(() => skipUnplayableQuestion('音频等待超时'), 15000) : null;
     gameState.questionLoad = { controller, timer };
 }
 
@@ -2610,6 +2777,7 @@ function loadQuestion() {
     gameState.failedItunesUrls = new Set();
     const gen = ++gameState.fetchGeneration;
     if (gameState.questionIndex >= gameState.playlist.length) {
+        audio.pause();
         endGame();
         return;
     }
@@ -2630,7 +2798,7 @@ function loadQuestion() {
         $('playBtn').disabled = true;
         $('playerStatus').textContent = '回顾模式 — 搜索中...';
         progressFill.style.width = '0%';
-        $('qNum').textContent = gameState.questionIndex + 1;
+        $('qNum').textContent = (record.questionIndex ?? gameState.questionIndex) + 1;
         const histCorrect = gameState.answerHistory.slice(0, gameState.questionIndex + 1).filter(r => r.isCorrect).length;
         animateScore($('scoreText'), histCorrect);
         $('songInfo').classList.remove('show');
@@ -2638,14 +2806,14 @@ function loadQuestion() {
         renderHistoryOptions(record);
         showSongInfo(record.isCorrect);
         // Fetch audio for playback during review
-        fetchAudio(record.song.title, record.song.artist, record.song.anime, record.song.type).then(result => {
+        fetchAudio(record.song.title, record.song.artist, record.song.anime, record.song.type, null, record.song).then(result => {
             if (gen !== gameState.fetchGeneration) return;
             if (!result) {
                 $('playerStatus').textContent = '回顾模式 — 无音频';
                 return;
             }
             gameState.lastAudioResult = result;
-            $('rejectAnswerAudio').disabled = false;
+            $('rejectAnswerAudio').disabled = result.source === 'local';
             const url = result.url;
             if (url.startsWith('yt:')) {
                 quizYT.active = true;
@@ -2665,13 +2833,12 @@ function loadQuestion() {
         return;
     }
 
+    if (!gameState.returningToQuestion) prioritizePrepared(gameState, usablePrepared);
+    gameState.returningToQuestion = false;
+    gameState.upcomingStarted = false;
     const q = gameState.playlist[gameState.questionIndex];
     if (gameState.mode === 'pk') $('pkGamePool').textContent =
         (pkRound?.label || '联机') + ' · ' + (gameState.questionIndex + 1) + '/' + gameState.playlist.length;
-    // 决定当前题题型：PK 固定猜番剧；混合模式随机；其余按所选模式
-    gameState.guessType = gameState.mode === 'pk' ? 'anime'
-        : gameState.gameMode === 'mixed' ? (['anime', 'song', 'artist'])[Math.floor(Math.random() * 3)]
-        : gameState.gameMode;
     gameState.hints = { h1: false, h2: false };
     gameState.correctAnime = q.anime;
     gameState.currentSong = q;
@@ -2690,14 +2857,25 @@ function loadQuestion() {
     $('qNum').textContent = gameState.questionIndex + 1;
     animateScore($('scoreText'), gameState.correctCount);
     updateNavButtons();
-    $('optionsGrid').innerHTML = '<div class="loading-state"><div class="loading-dots"><div class="loading-dot"></div><div class="loading-dot"></div><div class="loading-dot"></div></div><div class="loading-text">正在搜索音频喵~</div></div>';
-
-    const prepared = gameState.audioPrefetch?.take(audioResultKey(q.title, q.artist, q.anime, q.type, audioSourcePref));
-    gameState.audioPrefetch?.cancel();
     const signal = gameState.questionLoad?.controller.signal;
-    const resolved = prepared ? prepared.then(result => (isRejectedAudio(q, result) || (result?.source === 'youtube' && Date.now() < (gameState.youtubeUnavailableUntil || 0)) ? null : result) || (gen === gameState.fetchGeneration
-        ? fetchAudio(q.title, q.artist, q.anime, q.type, signal) : null)) : fetchAudio(q.title, q.artist, q.anime, q.type, signal);
-    resolved.then(result => {
+    const prepared = gameState.audioPrefetch.take(q, signal);
+    if (!prepared) warmEmbeddedPlayer(q);
+    const lookup = () => fetchAudio(q.title, q.artist, q.anime, q.type, signal, q);
+    const resolved = prepared ? prepared.then(result => {
+        if (gen !== gameState.fetchGeneration) return null;
+        return usablePrepared(q, result) ? result : lookup();
+    }) : lookup();
+    gameState.guessType = gameState.mode === 'pk' ? 'anime' : questionPlan(q).type;
+    renderHintBar();
+    renderOptions(q);
+    // Also make progress when the foreground lookup is stuck. Give it the
+    // first network slot; a quickly playing question fills the queue sooner.
+    setTimeout(() => {
+        if (gen !== gameState.fetchGeneration || gameState.upcomingStarted) return;
+        gameState.upcomingStarted = true;
+        prepareUpcoming();
+    }, 450);
+    resolved.catch(() => null).then(result => {
         if (gen !== gameState.fetchGeneration) return;
         if (!result) {
             // B站源失败提示分级：代理不可达/取流被风控（首次给操作指引，后续简短）vs 普通失败
@@ -2714,13 +2892,12 @@ function loadQuestion() {
             }
             return;
         }
-        renderHintBar();
-        renderOptions(q);
         prepareQuestionAudio(result, gen);
     });
 }
 
 function sourceLabel(source) {
+    if (source === 'local') return '本机音频';
     if (source === 'bilibili') return 'B站源';
     if (source === 'youtube') return 'YouTube源';
     if (source === 'itunes') return 'iTunes源';
@@ -2738,13 +2915,15 @@ function prepareQuestionAudio(result, generation) {
         const videoId = result.url.slice(3);
         quizYT.active = true;
         quizYT.videoId = videoId;
+        quizYT.paused = false;
+        quizYT.waiting = true;
         setQuizMediaState('buffering', `音频已找到 · 正在准备${label}播放器`);
         if (hasOtherSource) armQuizMediaTimeout('YouTube启动较慢，尝试备用录音', 5000);
         ensureYouTubeAPI().then(player => {
             if (generation !== gameState.fetchGeneration || quizYT.videoId !== videoId) return;
             // Load & start immediately; onYtStateChange flips to playing when it actually starts.
             if (player && player.loadVideoById && ytReady) {
-                player.loadVideoById({ videoId, startSeconds: 0 });
+                player.loadVideoById({ videoId, startSeconds: 0, endSeconds: 30 });
                 if (!hasOtherSource) armQuizMediaTimeout('YouTube播放启动超时', 10000, true);
             } else {
                 setQuizMediaState('awaiting-play', `音频已找到 · ${label} · 点击播放`);
@@ -2757,15 +2936,19 @@ function prepareQuestionAudio(result, generation) {
     quizYT.active = false;
     quizYT.videoId = null;
     setQuizMediaState('buffering', `正在缓冲 · ${label}`);
-    audio.src = result.url;
-    audio.load?.();
+    const buffered = quizBuffer.activate(audio, gameState.currentSong, result);
     armQuizMediaTimeout(`${label}缓冲超时`);
+    if (buffered) {
+        audio = buffered;
+        if (audio.readyState >= 3) audio.oncanplay();
+    } else {
+        audio.src = result.url;
+    }
 }
 
 function skipUnplayableQuestion(message, failed = true) {
     const generation = ++gameState.fetchGeneration;
     stopQuestionLoad();
-    gameState.audioPrefetch?.cancel(true);
     clearQuizMediaTimeout();
     if (failed && gameState.mode === 'single') {
         recordLocalAudioCheck(gameState.currentSong, 'failed', gameState.lastAudioResult?.source || audioSourcePref || 'default', message);
@@ -2793,7 +2976,7 @@ function skipUnplayableQuestion(message, failed = true) {
     notify(status);
     setTimeout(() => {
         if (generation === gameState.fetchGeneration) loadQuestion();
-    }, failed ? 800 : 0);
+    }, 0);
 }
 
 async function recoverQuestionAudio(reason) {
@@ -2916,7 +3099,7 @@ function forgetResolvedAudio(song) {
     resolvedAudioCache.delete(audioResultKey(song.title, song.artist, song.anime, song.type || ''));
 }
 function rememberResolvedAudio(song, result) {
-    if (song && result?.url) {
+    if (song && result?.url && result.source !== 'local') {
         result.resolvedAt = Date.now();
         resolvedAudioCache.set(audioResultKey(song.title, song.artist, song.anime, song.type || ''), result);
     }
@@ -2943,7 +3126,8 @@ function sourceFailurePenalty(song, source) {
     return n >= 3 ? 30 : n === 2 ? 20 : 10;
 }
 
-async function fetchAudio(title, artist, anime, songType = '', signal = null) {
+async function fetchAudio(title, artist, anime, songType = '', signal = null, requestedSong = null) {
+    if (requestedSong?.origin === 'personal') return signal?.aborted ? null : personalTracks.audio(requestedSong);
     if (signal?.aborted) return null;
     const cacheKey = `${title}|${anime}`;
     const type = songType || gameState.currentSong?.type || '';
@@ -2956,7 +3140,7 @@ async function fetchAudio(title, artist, anime, songType = '', signal = null) {
         Date.now() - (cached.resolvedAt || 0) < maxAge) return cached;
     if (cached) resolvedAudioCache.delete(inFlightKey);
     if (!signal && fetchAudioInFlight.has(inFlightKey)) return fetchAudioInFlight.get(inFlightKey);
-    const p = fetchAudioInner(title, artist, anime, cacheKey, new Set(), type, preference, {}, signal)
+    const p = fetchAudioInner(title, artist, anime, cacheKey, new Set(), type, preference, {}, signal, requestedSong)
         .then(result => {
             if (signal?.aborted || isRejectedAudio(identity, result)) return null;
             if (result?.url) { result.resolvedAt = Date.now(); resolvedAudioCache.set(inFlightKey, result); }
@@ -3006,6 +3190,7 @@ async function fetchAudioInner(title, artist, anime, cacheKey, excludedSources =
         (!artist || gameState.currentSong.artist === artist) && (!songType || gameState.currentSong.type === songType) ? gameState.currentSong : null) ||
         getAllSongs().find(item => item.title === title && item.anime === anime && (!artist || item.artist === artist) && (!songType || item.type === songType)) ||
         { title, artist, anime, type: songType };
+    if (song.origin === 'personal') return excludedSources.has('local') ? null : personalTracks.audio(song);
     const useBili = sourcePreference !== 'itunes-youtube' && !excludedSources.has('bilibili');
     const useOthers = sourcePreference !== 'bilibili-only';
     const useYoutube = () => useOthers && !excludedSources.has('youtube') && Date.now() >= (gameState.youtubeUnavailableUntil || 0);
@@ -3136,7 +3321,10 @@ function animeLabel(song) {
 }
 
 function buildWrongOptions(song, guessType) {
-    const optionPool = gameState.optionPool || gameState.activePool;
+    return scoreOptions(song, guessType, gameState.optionPool || gameState.activePool, gameState.mode === 'single');
+}
+
+function scoreOptions(song, guessType, optionPool, single = true) {
     if (guessType === 'song') {
         const answer = song.titleCN || song.title;
         // 干扰项排除同番剧、同歌手（不足 3 个时放宽同歌手，保持不同番剧）
@@ -3155,7 +3343,7 @@ function buildWrongOptions(song, guessType) {
     const keyForTitle = animeAnswerKeyFor(optionPool);
     const answerKey = keyForTitle(animeLabel(song));
     const contextFor = entry => {
-        if (gameState.mode !== 'single') return [];
+        if (!single) return [];
         const value = ANIME_QUESTION_CONTEXT[entry.anilistId] ?? ANIME_QUESTION_CONTEXT[animeLabel(entry)];
         return Array.isArray(value) ? value : [];
     };
@@ -3168,7 +3356,7 @@ function buildWrongOptions(song, guessType) {
         const key = keyForTitle(label);
         if (key === answerKey) continue;
         const [release, ...otherThemes] = contextFor(entry);
-        const sameQuarter = gameState.mode === 'single' && answerQuarter && answerQuarter === (entry.season || release);
+        const sameQuarter = single && answerQuarter && answerQuarter === (entry.season || release);
         const overlap = otherThemes.filter(theme => themes.includes(theme)).length;
         const similarity = overlap ? overlap / (themes.length + otherThemes.length - overlap) : 0;
         const score = (sameQuarter ? 2 : 0) + similarity;
@@ -3180,17 +3368,21 @@ function buildWrongOptions(song, guessType) {
 function renderOptions(song) {
     const answer = getGuessValue(song, gameState.guessType);
     const opts = gameState.mode === 'pk' ? gameState.pkChoices[gameState.questionIndex]
-        : shuffle([...buildWrongOptions(song, gameState.guessType), answer]);
-    $('optionsGrid').innerHTML = '';
+        : gameState.plans?.get(song)?.options || shuffle([...buildWrongOptions(song, gameState.guessType), answer]);
+    const grid = $('optionsGrid');
+    const reuse = grid.children?.length === opts.length && grid.firstElementChild?.classList.contains('opt-btn');
+    if (!reuse) grid.innerHTML = '';
     opts.forEach((opt, i) => {
-        const btn = document.createElement('button');
+        const btn = reuse ? grid.children[i] : document.createElement('button');
         btn.className = 'opt-btn';
         btn.textContent = opt;
         btn.dataset.key = i + 1;
-        btn.style.animationDelay = (i * 0.06) + 's';
+        delete btn.dataset.answerMark;
+        btn.removeAttribute?.('aria-label');
+        btn.style.animationDelay = '0s';
         btn.disabled = gameState.mediaState !== 'ready' && gameState.mediaState !== 'playing';
         btn.onclick = () => handleAnswer(btn, opt);
-        $('optionsGrid').appendChild(btn);
+        if (!reuse) grid.appendChild(btn);
     });
 }
 
@@ -3211,7 +3403,7 @@ function getHintContent(song, guessType, which) {
         const year = song.releaseYear ?? ANIME_PREMIERE_YEARS[name] ?? (context?.[0] || song.season || '').slice(0, 4);
         return /^\d{4}$/.test(year) ? `番剧年份：${year} 年` : '';
     }
-    if (label === '歌手') return '歌手：' + song.artist;
+    if (label === '歌手') return song.artist ? '歌手：' + song.artist : '';
     if (label === '歌名') return '歌名：' + (song.titleCN || song.title);
     return '番剧：' + animeLabel(song);
 }
@@ -3227,6 +3419,10 @@ function renderHintBar() {
     bar.innerHTML = '<span class="hint-label">提示</span>'
         + '<button class="hint-btn" id="hintBtn1">💡 ' + labels.h1 + '</button>'
         + '<button class="hint-btn" id="hintBtn2"' + (hasSecondHint ? '>💡 ' + labels.h2 : ' disabled>首播年份未知') + '</button>';
+    if (!getHintContent(currentSong, guessType, 'h1')) {
+        $('hintBtn1').textContent = '歌手未知';
+        $('hintBtn1').disabled = true;
+    }
     $('hintBtn1').onclick = () => useHint('h1');
     $('hintBtn2').onclick = () => useHint('h2');
 }
@@ -3337,7 +3533,7 @@ function showSongInfo(isCorrect) {
         badge.className = 'result-badge wrong';
         badge.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="vertical-align:-2px;margin-right:2px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>错误';
     }
-    $('rejectAnswerAudio').disabled = !gameState.lastAudioResult;
+    $('rejectAnswerAudio').disabled = !gameState.lastAudioResult || gameState.lastAudioResult.source === 'local';
     $('songInfo').classList.add('show');
     $('reviewDetailBtn').style.display = '';
     $('gameAudioPanel').classList.add('answered');
@@ -3353,9 +3549,13 @@ function showCombo() {
 // =====================================================================
 let playLock = false;
 function togglePlay() {
-    if (playLock && playLock.generation === gameState.fetchGeneration) return;
+    if (playLock && playLock.generation === gameState.fetchGeneration) {
+        if (!gameState.isPlaying) return;
+        playLock = false;
+    }
     if (gameState.isPlaying) {
         if (quizYT.active) {
+            quizYT.paused = true;
             if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
             clearTimeout(quizYT.timer);
             stopQuizProgress();
@@ -3369,6 +3569,8 @@ function togglePlay() {
         $('playIcon').innerHTML = '<path d="M8 5v14l11-7z"/>';
     } else {
         if (quizYT.active) {
+            quizYT.paused = false;
+            quizYT.waiting = true;
             // YouTube quiz playback — play 30s clip
             if (!ytPlayer || !ytReady || !quizYT.videoId) {
                 recoverQuestionAudio('YouTube播放器未就绪');
@@ -3395,16 +3597,15 @@ function togglePlay() {
             gameState.isPlaying = true;
             $('visualizer').classList.remove('hidden');
             $('playIcon').innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
-            const lockTimeout = setTimeout(() => { if (playLock === attempt) playLock = false; }, 5000);
             audio.play().then(() => {
-                clearTimeout(lockTimeout);
                 if (attempt.generation !== gameState.fetchGeneration) return;
-                if (playLock === attempt) playLock = false;
+                if (playLock !== attempt || !gameState.isPlaying) return;
+                playLock = false;
                 setQuizMediaState('playing', `正在播放 · ${sourceLabel(gameState.lastAudioResult?.source)}`);
             }).catch(error => {
-                clearTimeout(lockTimeout);
                 if (attempt.generation !== gameState.fetchGeneration) return;
-                if (playLock === attempt) playLock = false;
+                if (playLock !== attempt) return;
+                playLock = false;
                 gameState.isPlaying = false;
                 $('visualizer').classList.add('hidden');
                 $('playIcon').innerHTML = '<path d="M8 5v14l11-7z"/>';
@@ -3419,6 +3620,8 @@ function stopQuizYT() {
     if (quizYT.timer) { clearTimeout(quizYT.timer); quizYT.timer = null; }
     stopQuizProgress();
     quizYT.active = false;
+    quizYT.paused = true;
+    quizYT.waiting = false;
     quizYT.videoId = null;
     if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
 }
@@ -3501,7 +3704,7 @@ audio.onerror = () => {
             : '呜喵~ 歌曲音频加载失败了，请稍后重试~');
         return;
     }
-    if (quizYT.active || !gameState.currentSong) return;
+    if (quizYT.active || !gameState.currentSong || !audio.error || !['buffering','playing','ready','awaiting-play'].includes(gameState.mediaState)) return;
     audioRetryCount++;
     gameState.isPlaying = false;
     $('visualizer').classList.add('hidden');
@@ -3580,7 +3783,7 @@ function endGame() {
     $('endDetail').textContent = `连击 ${gameState.maxCombo} · 答对 ${gameState.correctCount}/${answeredTotal}`
         + (skippedTotal > 0 ? ` · 音频不可用 ${skippedTotal} 题` : '');
 
-    const recs = JSON.parse(localStorage.getItem('aq_rec') || '[]');
+    const recs = readRecords();
     recs.push({
         s: gameState.score,
         m: gameState.mode,
@@ -3591,7 +3794,15 @@ function endGame() {
         t: new Date().toLocaleDateString('zh-CN')
     });
     recs.sort((a, b) => (b.r || 0) - (a.r || 0));
-    localStorage.setItem('aq_rec', JSON.stringify(recs.slice(0, 50)));
+    try { localStorage.setItem('aq_rec', JSON.stringify(recs.slice(0, 50))); }
+    catch { notify('本局成绩未保存，请检查浏览器存储设置。'); }
+}
+
+function readRecords() {
+    try {
+        const rows = JSON.parse(localStorage.getItem('aq_rec') || '[]');
+        return Array.isArray(rows) ? rows.filter(row => row && typeof row === 'object') : [];
+    } catch { return []; }
 }
 
 function restartGame() {
@@ -3729,7 +3940,8 @@ function nextQuestion() {
         gameState.questionIndex++;
         if (gameState.questionIndex >= gameState.answerHistory.length) {
             gameState.viewingHistory = false;
-            gameState.questionIndex = gameState.answerHistory.length;
+            gameState.questionIndex = gameState.resumeIndex;
+            gameState.returningToQuestion = true;
         }
         loadQuestion();
     } else {
@@ -3739,25 +3951,31 @@ function nextQuestion() {
 }
 
 function prevQuestion() {
-    if (gameState.answerHistory.length === 0) return;
-    if (!gameState.viewingHistory && gameState.questionIndex === 0) return;
+    const position = gameState.viewingHistory ? gameState.questionIndex :
+        gameState.answerHistory.length - (gameState.isLocked ? 1 : 0);
+    if (position <= 0) return;
+    if (!gameState.viewingHistory) gameState.resumeIndex = gameState.questionIndex + Number(gameState.isLocked);
     gameState.viewingHistory = true;
     closeDetailModal();
-    gameState.questionIndex--;
-    if (gameState.questionIndex < 0) gameState.questionIndex = 0;
+    gameState.questionIndex = position - 1;
     loadQuestion();
 }
 
 function updateNavButtons() {
     const prevBtn = $('prevQuestionBtn');
     const nextBtn = $('nextQuestionBtn');
-    if (prevBtn) prevBtn.style.display = gameState.questionIndex > 0 ? '' : 'none';
+    if (prevBtn) {
+        const previous = gameState.viewingHistory ? gameState.questionIndex :
+            gameState.answerHistory.length - (gameState.isLocked ? 1 : 0);
+        prevBtn.style.display = previous > 0 ? '' : 'none';
+    }
     if (nextBtn) nextBtn.style.display = gameState.viewingHistory ? '' : 'none';
     const primary = $('answerNextBtn');
     primary.disabled = !gameState.isLocked && !gameState.viewingHistory;
-    const nextIndex = gameState.questionIndex + 1;
+    const nextIndex = gameState.viewingHistory && gameState.questionIndex + 1 >= gameState.answerHistory.length
+        ? gameState.resumeIndex : gameState.questionIndex + 1;
     primary.textContent = nextIndex >= gameState.playlist.length ? '查看结果 →'
-        : gameState.viewingHistory && nextIndex >= gameState.answerHistory.length ? '返回当前题 →' : '下一题 →';
+        : gameState.viewingHistory && gameState.questionIndex + 1 >= gameState.answerHistory.length ? '返回当前题 →' : '下一题 →';
 }
 
 function renderHistoryOptions(record) {
@@ -3780,7 +3998,7 @@ function renderHistoryOptions(record) {
 // Leaderboard
 // =====================================================================
 function renderLeaderboard() {
-    const recs = JSON.parse(localStorage.getItem('aq_rec') || '[]');
+    const recs = readRecords();
     const list = $('recordsList');
     if (!recs.length) {
         list.innerHTML = '<p class="empty-state"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:4px;"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>排行榜空空如也喵~ 快来挑战一下证明实力吧！</p>';
@@ -3809,7 +4027,8 @@ function clearRecords() {
     if (clearingRecords) return;
     if (!confirm('确定清除所有本地排行榜记录吗？')) return;
     clearingRecords = true;
-    localStorage.removeItem('aq_rec');
+    try { localStorage.removeItem('aq_rec'); }
+    catch { clearingRecords = false; notify('无法清除记录，请检查浏览器存储设置。'); return; }
     renderLeaderboard();
     notify('记录已清除啦喵~');
     setTimeout(() => { clearingRecords = false; }, 500);
@@ -3872,9 +4091,66 @@ function initFilters() {
     updateFilterCount();
 }
 
+function buildRankingCatalog(pk = false, covers = false) {
+    return createRankCatalog(pk ? builtinSongs : getAllSongs(), getWatchedAnimeKeys(),
+        getBangumiSongs(), covers ? staticAnimeCover : undefined);
+}
+
+let pkRankSettings;
+async function editRankedLibrary(pk = false) {
+    const session = pkRoomSession;
+    try {
+        if (!pk) await personalTracks.ready;
+        const { openRankEditor } = await import('./rank-editor.mjs?v=3');
+        if ($('rankEditor') || (pk && (session !== pkRoomSession || !roomId))) return;
+        openRankEditor({
+            data: buildRankingCatalog(pk, true), pk,
+            personal: pk ? null : personalTracks,
+            reloadCatalog() {
+                if (libraryPreviewSong?.origin === 'personal') stopLibraryPreview();
+                updateFilterCount();
+                if (!$('v-library').classList.contains('hidden')) renderLibrary();
+                return buildRankingCatalog(false, true);
+            },
+            saved: (pk && pkRankSettings) || filterState.ranked,
+            async apply(settings, songs) {
+                if (pk) {
+                    if (session !== pkRoomSession || !roomId) return false;
+                    const draft = pkLibrary.current(songs);
+                    if (!await selectPKPool(draft.id, draft)) return false;
+                    pkRankSettings = settings;
+                    if (pkEditing) $('pkQuickTab').click();
+                    return true;
+                }
+                filterState.ranked = settings;
+                clearExtraFilters();
+                setSourceFilter('ranked');
+                if (!$('v-library').classList.contains('hidden')) {
+                    selectedLibraryTab = 'current';
+                    $('libraryCurrentSearch').value = '';
+                    libraryPages.current = 0;
+                    renderLibrary();
+                }
+                notify('已应用筛选 · ' + songs.length + ' 首可出题');
+                return true;
+            }
+        });
+    } catch (error) {
+        console.error('加载曲库筛选失败', error);
+        notify('曲库筛选加载失败，请刷新重试');
+    }
+}
+
 function applyLibraryPreset(id) {
     const preset = LIBRARY_PRESETS.find(item => item.id === id);
     if (id !== 'all' && (!preset || !PRESET_POOLS[id]?.length)) return;
+    clearExtraFilters();
+    setSourceFilter(id === 'all' ? null : `preset:${id}`);
+    if (!$('v-library').classList.contains('hidden')) renderLibrary();
+    notify(`已切换到${preset?.label || '全部歌曲'}`);
+}
+
+function clearExtraFilters() {
     filterState.types.clear();
     filterState.watchedOnly = false;
     $('typeChips').querySelectorAll('.settings-chip').forEach((button, index) => {
@@ -3883,9 +4159,6 @@ function applyLibraryPreset(id) {
     $('watchedOnlyFilter').checked = false;
     $('libraryOnlyWatched').checked = false;
     try { localStorage.setItem('watched_only_v1', '0'); } catch {}
-    setSourceFilter(id === 'all' ? null : `preset:${id}`);
-    if (!$('v-library').classList.contains('hidden')) renderLibrary();
-    notify(`已切换到${preset?.label || '全部歌曲'}`);
 }
 
 let lastOfficialSource = sourceSelection(filterState.source).group === 'official' ? filterState.source : 'builtin';
@@ -3934,7 +4207,7 @@ function initQuarterPicker(picker, year) {
 
 function setSourceFilter(source) {
     filterState.source = source;
-    if (source && source !== 'custom' && source !== 'mix' && !getPresetId(source)) lastOfficialSource = source;
+    if (source && source !== 'custom' && source !== 'mix' && source !== 'ranked' && !getPresetId(source)) lastOfficialSource = source;
     try { localStorage.setItem('song_source_mode_v1', source === 'mix' ? 'mix' : 'single'); } catch {}
     if (source?.startsWith('season:')) {
         selectedLibrarySeason = source.slice(7);
@@ -3947,11 +4220,12 @@ function setSourceFilter(source) {
 }
 function renderSourceFilter() {
     const selected = sourceSelection(filterState.source);
+    $('rankLaunch').classList.toggle('active', filterState.source === 'ranked');
     $('officialSourceGroup').classList.toggle('hidden', selected.group !== 'official');
     $('mixSourceGroup').classList.toggle('hidden', selected.group !== 'mix');
     $('seasonSourceChips').classList.toggle('hidden', selected.official !== 'season' || selected.group !== 'official');
     document.querySelectorAll('[data-source-group]').forEach(button => {
-        const active = button.dataset.sourceGroup === selected.group;
+        const active = filterState.source !== 'ranked' && button.dataset.sourceGroup === selected.group;
         button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', String(active));
     });
@@ -4068,7 +4342,7 @@ function updateLibraryPreviewUI() {
         failed: `「${title}」暂时无法播放，可反馈音源问题`
     };
     $('libraryPreviewStatus').textContent = labels[libraryPreviewState] || title;
-    $('rejectPreviewAudio').hidden = !libraryPreviewResult || !['playing', 'ended', 'paused', 'ready'].includes(libraryPreviewState);
+    $('rejectPreviewAudio').hidden = libraryPreviewResult?.source === 'local' || !libraryPreviewResult || !['playing', 'ended', 'paused', 'ready'].includes(libraryPreviewState);
     const link = $('libraryPreviewLink');
     link.classList.toggle('hidden', !libraryPreviewVideo);
     if (libraryPreviewVideo) link.href = libraryPreviewVideo;
@@ -4223,7 +4497,7 @@ async function playLibraryPreview(song) {
     const token = libraryPreviewSession.start(key);
     updateLibraryPreviewUI();
     try {
-        const result = await fetchAudio(song.title, song.artist, song.anime, song.type);
+        const result = await fetchAudio(song.title, song.artist, song.anime, song.type, null, song);
         if (!libraryPreviewSession.isCurrent(token)) return;
         if (!result?.url) throw new Error('No audio source');
         await prepareLibraryPreviewAudio(result, token);
@@ -4261,6 +4535,7 @@ const libraryCoverCache = new Map();
 const libraryCoverRequests = new Map();
 let libraryCoverObserver = null;
 function libraryTrackSource(song) {
+    if (song.origin === 'personal') return '个人添加';
     if (QUARTER_CATALOG[song.season]?.includes(song)) return seasonLabel(song.season);
     return isBangumiSong(song) ? 'Bangumi 导入' : '自定义导入';
 }
@@ -4354,6 +4629,7 @@ function isHighConfidenceMatch(result, animeName) {
 }
 
 async function findLibraryCover(song) {
+    if (song.origin === 'personal') return staticAnimeCover(song);
     const key = animeKey(song);
     if (libraryCoverCache.has(key)) return libraryCoverCache.get(key);
     let image = staticAnimeCover(song);
@@ -4725,7 +5001,9 @@ function openSettings() {
     $('settingsSourceHost').appendChild($('sourceControls'));
     // 打开设置时把当前生效的代理地址同步到输入框（自动探测可能已切换）
     const proxyInput = $('biliProxyInput');
-    if (proxyInput && !localStorage.getItem('bili_proxy_url_v1')) {
+    let hasSavedProxy = false;
+    try { hasSavedProxy = !!localStorage.getItem('bili_proxy_url_v1'); } catch {}
+    if (proxyInput && !hasSavedProxy) {
         proxyInput.value = window.BILI_WORKER_URL || 'http://127.0.0.1:8765';
     }
     settingsReturnFocus = document.activeElement;
@@ -4843,8 +5121,10 @@ document.addEventListener('click', (e) => {
     const value = actionEl.dataset.value;
     switch (action) {
         case 'applyPreset': applyLibraryPreset(value); break;
+        case 'rankLibrary': editRankedLibrary(value === 'pk'); break;
         case 'showLibrary':
-            $('librarySourceEditor').open = value === 'change';
+            if (value === 'change') { editRankedLibrary(); break; }
+            $('librarySourceEditor').open = false;
             selectedLibraryTab = value === 'catalog' ? 'catalog' : 'current';
             if (selectedLibraryTab === 'catalog') selectedLibrarySeason = null;
             showView('library');
@@ -5006,9 +5286,8 @@ document.addEventListener('change', (e) => {
 // =====================================================================
 // Init
 // =====================================================================
-gameState.audioPrefetch = createAudioPrefetch(({ song, preference }, signal) =>
-    fetchAudioInner(song.title, song.artist, song.anime, `${song.title}|${song.anime}`, new Set(), song.type,
-        preference, { yt: new Set(), bili: new Set() }, signal, song));
+gameState.audioPrefetch = createAudioPrefetch((song, signal) =>
+    fetchAudio(song.title, song.artist, song.anime, song.type, signal, song), 0, primeNextPlayer);
 window.addEventListener('pagehide', () => gameState.audioPrefetch.cancel(true));
 const homeGallerySeason = Object.keys(SEASONAL_POOLS).sort().reverse()[0] || '2026-07';
 const homeAnimePool = [...new Map((SEASONAL_POOLS[homeGallerySeason] || []).map(song => [song.anilistId, song])).values()]
@@ -5183,6 +5462,10 @@ $('libraryVolRange').addEventListener('input', event => setPlayerVolume(event.ta
 if (['127.0.0.1', 'localhost'].includes(location.hostname)) probeLocalProxy();
 checkInvite();
 updateCustomSongsUI();
+if (personalTracks.all().length) personalTracks.ready.then(() => {
+    updateFilterCount();
+    if (!$('v-library').classList.contains('hidden')) renderLibrary();
+});
 
 // Return focus to whichever entry point opened the panel.
 let bangumiReturnFocus = null;

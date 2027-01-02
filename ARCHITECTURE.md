@@ -1,6 +1,12 @@
 # 技术架构
 
-萌豚挑战 v91 是静态单页应用。浏览器负责合成题池、选题、匹配音源、播放与判题。单人游玩可以直接从 GitHub Pages 打开；B 站媒体请求交给独立的 HTTPS 代理，联机房间使用 Firebase Realtime Database。
+萌豚挑战 v96 是静态单页应用。浏览器负责合成题池、选题、匹配音源、播放与判题。单人游玩可以直接从 GitHub Pages 打开；B 站媒体请求交给独立的 HTTPS 代理，联机房间使用 Firebase Realtime Database。
+
+单人添加番剧时，`rank-editor.mjs` 先查询本地索引。显式在线搜索由 `personal-metadata.mjs` 请求 Bangumi 动画条目，已收录的条目直接复用。选择新条目后，用原名与首播日期（相差不超过 7 天）寻找唯一 AniList ID，再按该 ID 从 AnimeThemes 读取 OP、ED 和演唱信息。找不到可靠匹配时保留已知资料，允许手填。
+
+`personal-editor.mjs` 单独保存作品和曲目。每部作品与每条录音有稳定标识，改名不影响追番和手动增减。资料写入 localStorage 的 `personal_tracks_v1`，音频由 `personal-tracks.mjs` 写入 IndexedDB 的 `anime-song-personal-audio/files`。只将有本机文件的曲目送入单人题池，试听和答题使用本机 Blob URL，不经过公共音源缓存。文件缺失时保留资料。房间筛选仅接收公共曲目。
+
+曲库筛选使用 `library-ranking.mjs` 按作品汇总曲目，关联 `bangumi-stats.mjs` 的归档统计。在所选来源、年份、季度和歌曲条件内，按总榜、年榜或季榜截取作品，再按稳定的作品键覆盖手动增减，最后按出题规则去重。按需加载的 `rank-editor.mjs` 只编辑草稿，点击应用后才保存单人条件，或由房主使用现有 `pkLibrary.current` 提交公共题单。
 
 ## 从首页到一道题
 
@@ -15,7 +21,7 @@
 
 Apple 和 B 站使用 HTML Audio，YouTube 使用 IFrame Player。B 站先搜索或按 BV 取流，再由代理转发支持 Range 的媒体请求。本地入口为 `bili-proxy.mjs`，线上入口为 `api/search.js`。GitHub Pages 用公开代理；本机游玩可用 8765 端口。接口参数及配置见 [README](README.md#api-与配置)。
 
-会话缓存按歌曲、歌手、番剧、类型和音源设置区分结果。B 站解析结果的复用期限为 20 分钟，其他来源为 6 小时。单人播放成功后，`audio-prefetch.mjs` 可以提前解析下一题。离开挑战时取消预查，异步回调以题目代次或试听会话标记判断结果是否仍然有效。玩家主动否决的录音保存在本机，可随个人备份恢复。
+会话缓存按歌曲、歌手、番剧、类型和音源设置区分结果。B 站解析结果的复用期限为 20 分钟，其他来源为 6 小时。单人和联机共用 `audio-prefetch.mjs`，按本局歌曲对象保留滚动窗口，最多并行两项后台查询。接管任务后由当前题的 AbortSignal 管理，队列不会重复启动同一任务。单人可以将未准备好的曲目与后续已解析曲目交换一次，联机不重排。`quiz-buffer.mjs` 只准备下一个原生播放器。本机音频使用 `auto`，已解析的 iTunes 与 B 站地址使用 `metadata`，2G 或省流量时不准备远程媒体。交接时核对歌曲、来源与 URL，暂停旧播放器并转移音量与事件处理。YouTube 提前初始化共享播放器，重复缓冲事件不重置同一次等待的超时计时。离开挑战时取消预查，异步回调以题目代次或试听会话标记判断结果是否仍然有效。玩家主动否决的录音保存在本机，可随个人备份恢复。
 
 ## 曲库、海报和个人数据
 

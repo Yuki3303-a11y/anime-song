@@ -688,6 +688,13 @@ test('unplayable skipped questions do not count as answered in the result', () =
   context.endGame();
   assert.equal($('endScore').textContent, '7 / 8');
   assert.equal(JSON.parse(storage.get('aq_rec'))[0].n, 8);
+  context.gameState.finished = false;
+  context.localStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+  let warning = '';
+  context.notify = message => { warning = message; };
+  context.endGame();
+  assert.equal($('endScore').textContent, '7 / 8');
+  assert.match(warning, /未保存/);
 });
 
 test('saved localhost proxy URLs still reach the loopback-only listener', () => {

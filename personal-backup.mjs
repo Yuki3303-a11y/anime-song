@@ -1,8 +1,9 @@
 // Portable personal data only. Deliberately excludes stream caches, proxy URLs and auth.
+import { validPersonalTrack } from './personal-tracks.mjs?v=1';
 const FORMAT = 'anime-song-personal-backup';
 const MAX_BYTES = 5 * 1024 * 1024;
 const listLimits = {
-    custom_songs_v1: 3000, watched_anime_v1: 3000,
+    personal_tracks_v1: 3000, custom_songs_v1: 3000, watched_anime_v1: 3000,
     local_audio_checks_v1: 500, rejected_audio_v1: Infinity, // The app retains all rejections within the snapshot size limit.
     song_feedback_v1: 100, played_games_v1: 5, aq_rec: 50
 };
@@ -34,6 +35,21 @@ export function normalizeImportedSong(value) {
     return result;
 }
 
+function validRanking(s) {
+    const choices = (list, max) => Array.isArray(list) && list.length > 0 && list.length <= max &&
+        list.every(n => Number.isInteger(n) && n >= 0 && n <= max) &&
+        (!list.includes(0) || list.length === 1) && new Set(list).size === list.length;
+    const ids = list => Array.isArray(list) && list.length <= 10000 &&
+        list.every(key => text(key) && /^(anilist:\d+|anime:.+)$/.test(key));
+    return object(s) && choices(s.source, 3) && choices(s.months, 4) &&
+        [s.start, s.end].every(y => typeof y === 'string' && /^\d{4}$/.test(y)) && s.start <= s.end &&
+        [s.method,s.scope].every(n => [0,1,2].includes(n)) && [0,1].includes(s.seq) &&
+        ([0,1,2].includes(s.tracks) || (s.tracks === 3 && s.seq === 0)) &&
+        (s.minVotes === undefined || [0,100,500,1000,5000,10000].includes(s.minVotes)) &&
+        [-1,0,1,2,3].includes(s.preset) && Number.isInteger(s.n) && s.n >= 1 && s.n <= 5000 &&
+        ids(s.added) && ids(s.excluded);
+}
+
 function validSetting(key, value) {
     if (key === 'audio_source_pref_v1') return ['smart', 'bilibili-only', 'itunes-youtube'].includes(value);
     if (key === 'song_source_mode_v1') return ['mix', 'single'].includes(value);
@@ -46,12 +62,14 @@ function validSetting(key, value) {
         ['legacy', 'imported', 'watched'].every(field => typeof data[field] === 'boolean') &&
         (data.selected === undefined || typeof data.selected === 'boolean');
     return [10, 20, 30].includes(data.questionCount) && Array.isArray(data.types) &&
+        (data.ranked === undefined ? data.source !== 'ranked' : validRanking(data.ranked)) &&
         data.types.every(type => ['OP', 'ED', 'IN'].includes(type)) &&
-        (data.source === null || ['builtin', 'legacy', 'custom', 'mix', 'preset:beginner', 'preset:regular', 'preset:expert'].includes(data.source) ||
+        (data.source === null || ['builtin', 'legacy', 'custom', 'mix', 'ranked', 'preset:beginner', 'preset:regular', 'preset:expert'].includes(data.source) ||
             typeof data.source === 'string' && /^season:\d{4}-(01|04|07|10)$/.test(data.source));
 }
 
 function validListItem(key, value) {
+    if (key === 'personal_tracks_v1') return validPersonalTrack(value);
     if (key === 'watched_anime_v1' || key === 'selected_song_keys_v1') return text(value);
     if (key === 'rejected_audio_v1') {
         if (typeof value !== 'string') return false;
@@ -139,5 +157,6 @@ export function restorePersonalBackup(storage, document) {
 export function describePersonalBackup(document) {
     const count = key => JSON.parse(document.data[key] || '[]').length;
     const rejected = Object.hasOwn(document.data, 'rejected_audio_v1') ? ` · 已否决音源 ${count('rejected_audio_v1')} 条` : '';
-    return `导入歌曲 ${count('custom_songs_v1')} 首 · 追番 ${count('watched_anime_v1')} 部${rejected}`;
+    const personal = count('personal_tracks_v1') ? ` · 个人歌曲 ${count('personal_tracks_v1')} 首（不含音频）` : '';
+    return `导入歌曲 ${count('custom_songs_v1')} 首${personal} · 追番 ${count('watched_anime_v1')} 部${rejected}`;
 }
